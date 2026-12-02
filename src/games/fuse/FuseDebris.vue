@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import { feedback } from '@/core/feedback'
-import { shade } from '@/core/gridPointer'
 import { colOf, rowOf } from '@/lib/grid'
 import { animate } from '@/lib/motion'
 import { load, SIDE, simulate } from './debris'
-import { colorOf, fontOf } from './look'
+import { colorOf, fillOf, fontOf, labelOf } from './look'
 import { isTile } from './rules'
 
 /** `cells` is the board as it was at the start. */
@@ -70,19 +69,15 @@ defineExpose({ release })
       :style="{ width: `${100 / size}%`, height: `${100 / size}%` }"
     >
       <div
-        class="grid place-items-center rounded-lg font-display leading-none font-extrabold tabular-nums"
-        :class="!isTile(value) && 'border-2 border-dashed border-muted/60 bg-ink text-fg'"
-        :style="{
-          width: `${SIDE * 100}%`,
-          height: `${SIDE * 100}%`,
-          ...(isTile(value) && {
-            color: colorOf(value),
-            background: shade(colorOf(value), 'var(--color-raised)', 0.62),
-            boxShadow: `inset 0 0 0 1.5px color-mix(in oklch, ${colorOf(value)} 75%, transparent)`,
-          }),
-        }"
+        class="grid place-items-center font-display leading-none font-extrabold tabular-nums"
+        :class="
+          isTile(value)
+            ? 'rounded-[22%] bg-linear-to-b from-white/20 to-transparent to-50% text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.5)]'
+            : 'rounded-full border-2 border-fg bg-ink text-fg'
+        "
+        :style="{ width: `${SIDE * 100}%`, height: `${SIDE * 100}%`, backgroundColor: isTile(value) ? fillOf(value) : undefined }"
       >
-        <span :style="{ fontSize: `calc(${fontOf(value, size)} * 0.72)` }">{{ isTile(value) ? value : `×${-value}` }}</span>
+        <span :style="{ fontSize: `${((fontOf(value) * SIDE) / size) * 110}cqw` }">{{ labelOf(value) }}</span>
       </div>
     </div>
   </div>

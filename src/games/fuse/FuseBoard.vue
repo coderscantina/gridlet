@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
+import JellyBox from '@/components/JellyBox.vue'
+import JellyGloss from '@/components/JellyGloss.vue'
 import { feedback, WAVE_MS } from '@/core/feedback'
-import { pointOnGrid, shade } from '@/core/gridPointer'
+import { pointOnGrid } from '@/core/gridPointer'
 import { burst } from '@/core/particles'
 import type { BoardEmits, BoardProps } from '@/core/types'
+import { droplet, type Bulge, type Side } from '@/lib/jelly'
 import { prefersCalm } from '@/lib/motion'
 import { arrowKeys, colOf, directions, neighbor, rowOf, step, type Direction } from '@/lib/grid'
 import FuseDebris from './FuseDebris.vue'
-import { colorOf, exponent, fontOf } from './look'
+import { colorOf, exponent, fillOf, fontOf, labelOf } from './look'
 import { fused, isMultiplier, isTile, replay, solve, target } from './rules'
 import type { FusePuzzle } from './generator'
 import type { FuseState } from '.'
@@ -23,6 +26,8 @@ const grid = ref<HTMLElement>()
 const debris = useTemplateRef('debris')
 const selected = ref<number | null>(null)
 const cursor = ref(0)
+/** The cursor is for the keyboard, and goes away as soon as the board is touched. */
+const pointing = ref(false)
 const shaking = ref(false)
 /** Active drag: the picked cell, where the pointer went down, and how far the tile follows it. */
 const drag = ref<{ cell: number; x: number; y: number; dir: Direction | null; offset: number } | null>(null)
@@ -42,6 +47,14 @@ const board = computed(() => replay(props.puzzle.cells, props.state.moves))
 const pieces = computed(() =>
   board.value.cells.flatMap((value, cell) => (value === 0 ? [] : [{ id: board.value.ids[cell]!, cell, value }])),
 )
+/** The tile that moves is drawn last, on top of the others. */
+const stacked = computed(() => {
+  const top = (id: number, cell: number) => Number(flight.value?.id === id || drag.value?.cell === cell)
+  return [...pieces.value].sort((a, b) => top(a.id, a.cell) - top(b.id, b.cell))
+})
+/** Tiles that come back later, with an undo, grow out of the middle of their cell. */
+const born = ref(false)
+onMounted(() => (born.value = true))
 /** Proven dead ends only; a search that runs out of budget stays quiet. */
 const stuck = computed(() => !props.solved && solve(size.value, board.value.cells, props.puzzle.solution).status === 'dead')
 
@@ -55,6 +68,8 @@ const targetsOf = (cell: number) =>
 /** The tile whose targets light up: the one being dragged, else the selected one. */
 const active = computed(() => (drag.value?.dir ? drag.value.cell : (selected.value ?? drag.value?.cell ?? null)))
 const targets = computed(() => (active.value === null ? new Map<number, Direction>() : targetsOf(active.value)))
+/** With a tile selected by a tap, only what it can hit stays bright. */
+const faded = (cell: number) => selected.value !== null && !drag.value?.dir && cell !== selected.value && !targets.value.has(cell)
 const dragTarget = computed(() => {
   const d = drag.value
   return d?.dir ? target(size.value, board.value.cells, d.cell, d.dir) : null
@@ -62,31 +77,37 @@ const dragTarget = computed(() => {
 
 const shown = (piece: { id: number; value: number }) => (flight.value?.id === piece.id ? flight.value.was : piece.value)
 
-function place(cell: number) {
-  let x = colOf(cell, size.value)
-  let y = rowOf(cell, size.value)
+const place = (cell: number) => ({
+  left: `${(colOf(cell, size.value) / size.value) * 100}%`,
+  top: `${(rowOf(cell, size.value) / size.value) * 100}%`,
+  width: `${100 / size.value}%`,
+  height: `${100 / size.value}%`,
+})
+
+const middleOf = (cell: number) => ({ x: colOf(cell, size.value) + 0.5, y: rowOf(cell, size.value) + 0.5 })
+const front: Record<Direction, Side> = { up: 'top', right: 'right', down: 'bottom', left: 'left' }
+const behind: Record<Direction, Side> = { up: 'bottom', right: 'left', down: 'top', left: 'right' }
+const GAP = 0.05
+
+/** A dragged tile stays stuck in its cell and stretches into the next one. */
+function edgesOf(cell: number): Record<Side, number> {
+  const [x, y] = [colOf(cell, size.value), rowOf(cell, size.value)]
+  const edges = { top: y + GAP, right: x + 1 - GAP, bottom: y + 1 - GAP, left: x + GAP }
   const d = drag.value
-  if (d?.cell === cell && d.dir) {
-    x += step[d.dir][1] * d.offset
-    y += step[d.dir][0] * d.offset
-  }
-  return {
-    left: `${(x / size.value) * 100}%`,
-    top: `${(y / size.value) * 100}%`,
-    width: `${100 / size.value}%`,
-    height: `${100 / size.value}%`,
-  }
+  if (d?.cell !== cell || !d.dir) return edges
+  const way = step[d.dir][0] + step[d.dir][1]
+  edges[front[d.dir]] += way * d.offset * 0.8
+  edges[behind[d.dir]] += way * d.offset * 0.22
+  return edges
 }
 
-function surface(value: number, cell: number) {
-  const color = colorOf(value)
-  const lifted = active.value === cell
-  return {
-    color,
-    background: shade(color, 'var(--color-raised)', lifted ? 0.7 : 0.82),
-    boxShadow: `inset 0 0 0 1.5px color-mix(in oklch, ${color} ${lifted ? 90 : 40}%, transparent)${lifted ? `, 0 12px 28px -10px ${color}` : ''}`,
-  }
+/** A tile that can be hit leans towards the one that comes. */
+function bulgeOf(cell: number): Bulge | undefined {
+  const dir = targets.value.get(cell)
+  return dir && { [behind[dir]]: dragTarget.value === cell ? 0.1 : 0.05 }
 }
+
+const shock = shallowRef<{ at: { x: number; y: number }; force: number } | null>(null)
 
 const part = (cell: number) => ({ x: (colOf(cell, size.value) + 0.5) / size.value, y: (rowOf(cell, size.value) + 0.5) / size.value })
 const within = (selector: string) => [...(grid.value?.querySelectorAll<HTMLElement>(selector) ?? [])]
@@ -119,7 +140,8 @@ function land(from: number, to: number, value: number) {
   const force = Math.min(1, exponent(value) / 10)
   const color = colorOf(value)
   impact.value = { key: props.state.moves.length, cell: to, color, force }
-  shove(to, 7 + force * 12, 1.5 + force * 2)
+  shove(to, 4 + force * 9, 1.5 + force * 2)
+  shock.value = { at: middleOf(to), force: 1 + force * 1.5 }
   const dx = colOf(to, size.value) - colOf(from, size.value)
   const dy = rowOf(to, size.value) - rowOf(from, size.value)
   const heading = Math.atan2(dy, dx)
@@ -265,6 +287,7 @@ function explode() {
     feedback.boom()
     impact.value = { key: -1, cell, color, force: 4 }
     shove(cell, 90, size.value * 1.5)
+    shock.value = { at: middleOf(cell), force: 4 }
     void debris.value?.release(cell)
     burst(grid.value, part(cell), {
       shape: 'drop',
@@ -338,6 +361,7 @@ function onPointerDown(e: PointerEvent) {
   if (props.solved || !grid.value) return
   const { x, y, cell } = pointOnGrid(grid.value, e, size.value, size.value, 0)
   cursor.value = cell
+  pointing.value = true
   grid.value.setPointerCapture(e.pointerId)
   drag.value = { cell, x, y, dir: null, offset: 0 }
 }
@@ -394,6 +418,7 @@ function onKey(e: KeyboardEvent) {
   const dir = arrowKeys[e.key]
   if (dir) {
     e.preventDefault()
+    pointing.value = false
     if (selected.value === null) {
       cursor.value = neighbor(size.value, cursor.value, dir) ?? cursor.value
       return
@@ -403,6 +428,7 @@ function onKey(e: KeyboardEvent) {
   }
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault()
+    pointing.value = false
     if (isTile(board.value.cells[cursor.value]!)) select(cursor.value)
     else reject()
   }
@@ -451,72 +477,103 @@ watch(
       @pointercancel="onPointerCancel"
       @lostpointercapture="onPointerCancel"
     >
-      <div v-for="cell in slots" :key="cell" class="absolute p-[3%]" :style="place(cell)">
-        <div
-          :data-cell="cell"
-          class="size-full rounded-xl bg-raised/60 transition-shadow"
-          :class="cursor === cell && 'group-focus-visible/board:shadow-[inset_0_0_0_2px_var(--color-fg)]'"
-        />
+      <div v-for="cell in slots" :key="cell" class="absolute p-[1%]" :style="place(cell)">
+        <div :data-cell="cell" class="size-full rounded-xl bg-raised/60" />
       </div>
 
       <FuseDebris ref="debris" :cells="puzzle.cells" :size @out="recoil" />
 
-      <TransitionGroup
-        tag="div"
-        class="absolute inset-0 transition-opacity duration-300"
+      <svg
+        :viewBox="`0 0 ${size} ${size}`"
+        class="pointer-events-none absolute inset-0 size-full overflow-visible transition-opacity duration-300"
         :class="[stuck && 'opacity-35', solved && 'z-20']"
-        enter-active-class="transition duration-250 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
-        enter-from-class="scale-50 opacity-0"
-        :leave-active-class="flight ? 'transition-opacity duration-0 delay-[120ms]' : 'transition duration-200 ease-out'"
-        :leave-to-class="flight ? 'opacity-0' : 'scale-75 opacity-0'"
       >
-        <div
-          v-for="piece in pieces"
-          :key="piece.id"
-          class="absolute p-[3%] ease-[cubic-bezier(0.2,0.9,0.3,1.1)]"
-          :class="[
-            drag?.cell === piece.cell
-              ? 'z-20 transition-none'
-              : flight?.id === piece.id
-                ? 'z-20 transition-[left,top] duration-[120ms] ease-in!'
-                : 'transition-[left,top] duration-200',
-            active === piece.cell && 'z-20',
-          ]"
-          :style="place(piece.cell)"
+        <JellyGloss />
+        <TransitionGroup
+          tag="g"
+          :leave-active-class="flight ? 'transition-opacity duration-0 delay-[120ms]' : 'transition-opacity duration-150'"
+          leave-to-class="opacity-0"
         >
-          <div v-if="isMultiplier(piece.value)" :data-cell="piece.cell" class="grid size-full place-items-center">
-            <div
-              class="absolute size-[66%] rotate-45 rounded-lg border-2 border-dashed transition-colors duration-200"
-              :class="targets.has(piece.cell) ? 'animate-glow border-(--b) bg-(--b)/20' : 'border-muted/60 bg-ink/60'"
-            />
-            <span class="relative font-display font-extrabold text-fg tabular-nums" :style="{ fontSize: fontOf(piece.value, size) }">
-              ×{{ -piece.value }}
-            </span>
-          </div>
-          <div
-            v-else
-            :data-cell="piece.cell"
-            data-tile
-            class="relative grid size-full place-items-center rounded-xl transition-[background,box-shadow,scale] duration-200"
-            :class="active === piece.cell && 'scale-105'"
-            :style="surface(shown(piece), piece.cell)"
-          >
-            <span
-              :key="shown(piece)"
-              class="animate-pop font-display leading-none font-extrabold tabular-nums"
-              :style="{ fontSize: fontOf(shown(piece), size) }"
+          <template v-for="piece in stacked" :key="piece.id">
+            <g
+              v-if="isMultiplier(piece.value)"
+              :data-cell="piece.cell"
+              data-anim
+              class="transition-opacity duration-200"
+              :class="faded(piece.cell) && 'opacity-35'"
             >
-              {{ shown(piece) }}
-            </span>
-            <span
-              v-if="targets.has(piece.cell)"
-              class="pointer-events-none absolute inset-0 animate-glow rounded-xl"
-              :class="dragTarget === piece.cell && 'animate-none'"
-              :style="{ boxShadow: `inset 0 0 0 2.5px ${colorOf(piece.value)}, 0 0 22px -4px ${colorOf(piece.value)}` }"
-            />
-          </div>
-        </div>
-      </TransitionGroup>
+              <circle
+                v-if="targets.has(piece.cell)"
+                :cx="middleOf(piece.cell).x"
+                :cy="middleOf(piece.cell).y"
+                r="0.46"
+                fill="none"
+                stroke="var(--b)"
+                stroke-width="0.1"
+                class="animate-glow"
+              />
+              <circle
+                :cx="middleOf(piece.cell).x"
+                :cy="middleOf(piece.cell).y"
+                r="0.36"
+                fill="var(--color-ink)"
+                stroke="var(--color-fg)"
+                stroke-width="0.045"
+              />
+              <text
+                :x="middleOf(piece.cell).x"
+                :y="middleOf(piece.cell).y"
+                dy="0.35em"
+                text-anchor="middle"
+                :font-size="fontOf(piece.value)"
+                class="fill-fg font-display font-extrabold"
+              >
+                {{ labelOf(piece.value) }}
+              </text>
+            </g>
+            <JellyBox
+              v-else
+              v-slot="{ x, y }"
+              :data-cell="piece.cell"
+              data-tile
+              data-anim
+              :edges="edgesOf(piece.cell)"
+              :bulge="bulgeOf(piece.cell)"
+              :from="born ? droplet(middleOf(piece.cell)) : undefined"
+              :shock
+              :fill="fillOf(shown(piece))"
+              :stroke="selected === piece.cell && !drag?.dir ? 'var(--color-fg)' : undefined"
+              :give="0.05"
+              class="transition-opacity duration-200"
+              :class="faded(piece.cell) && 'opacity-35'"
+              gloss
+            >
+              <text
+                :x
+                :y
+                dy="0.35em"
+                text-anchor="middle"
+                :font-size="fontOf(shown(piece))"
+                class="fill-ink font-display font-extrabold tabular-nums"
+              >
+                {{ shown(piece) }}
+              </text>
+            </JellyBox>
+          </template>
+        </TransitionGroup>
+        <rect
+          v-if="!pointing && !solved && cursor !== selected"
+          :x="middleOf(cursor).x - 0.47"
+          :y="middleOf(cursor).y - 0.47"
+          width="0.94"
+          height="0.94"
+          rx="0.2"
+          fill="none"
+          stroke="var(--color-fg)"
+          stroke-width="0.04"
+          class="opacity-0 group-focus-visible/board:opacity-100"
+        />
+      </svg>
 
       <div v-if="impact" :key="impact.key" class="pointer-events-none absolute z-30" :style="place(impact.cell)" aria-hidden="true">
         <span

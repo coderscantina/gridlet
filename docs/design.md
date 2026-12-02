@@ -16,7 +16,7 @@ Settled 2026-12-02.
 
 - Every effect has a cause on the board: speed, an impact, a drop spent. Nothing sparkles by itself while the player thinks. Perch's birds are alive, so they may breathe, blink and look around, but they stay on their cell.
 - Sparks, dust and confetti come from `burst` in `src/core/particles.ts`, on one canvas that exists only while something flies. A board picks shape, colours and force, it never draws particles itself.
-- What things are made of decides how they move. Plots and Glide's walls are jelly, the puck is goo, Weave's words are soft ribbons, Fuse tiles are heavy, Pack pieces are wooden, ink is a string of drops.
+- What things are made of decides how they move. Plots and Glide's walls are jelly, Fuse tiles are a firmer jelly, the puck is goo, Weave's words are soft ribbons, Pack pieces are wooden, ink is a string of drops.
 - Force grows with what happened: the number in Fuse, the distance in Glide, the speed in Trail.
 - A solved board has `WAVE_MS` for its own finish, then the chord and the confetti land together. Boards emit `finale` with the element the confetti comes from, and how long the result should wait if they have more to show.
 - With reduced motion there are no particles, springs or delays, and every game plays the same.
@@ -51,7 +51,7 @@ Settled 2026-12-02.
 - The gauge shows ink as a string of drops. Spent ones sag, pinch off and fall, with the price beside them for a moment. Dots mark where they were.
 - Out of ink, the game goes on in chalk: Trail's line turns to hatched grey, the other boards lose most of their colour. Not all of it, Fuse tiles and Plots clues are told apart by hue.
 - Whatever stops the finger gives the same soft bump, sound and vibration, in every game. The harsher error is for wrong moves.
-- Fuse tiles are tinted by value: each doubling turns the hue one step, so equal numbers match at a glance. Multipliers are dashed diamonds, not filled tiles. A proven dead end dims the board and centres one line of text over it.
+- Fuse tiles are solid jelly with ink numbers, like plots. Each doubling has a palette colour of its own, so equal numbers match at a glance, and the colours start over after 256. Multipliers are ink discs with a white ring. A dragged tile stays stuck in its cell and stretches into the next one. With a tile selected, it has a white outline and everything it can't hit fades. Settled 2026-12-02. Lost: tinted tiles with an outline, and dashed diamonds for multipliers. A proven dead end dims the board and centres one line of text over it.
 
 ## Dialogs
 

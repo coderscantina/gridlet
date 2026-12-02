@@ -12,6 +12,8 @@ const props = defineProps<{
   edges: Record<Side, number>
   /** How far each edge is bent out at rest, negative is in. */
   bulge?: Bulge
+  /** How far an edge bends at most while it moves, in cells. Small boxes need less. */
+  give?: number
   /** What it looked like before it was put here. Defaults to lying still. */
   from?: Jelly
   /** Every new one shakes the box: `at` is where it comes from, its force drops with the distance. */
@@ -30,6 +32,9 @@ const still = (): Jelly => ({
 
 const jelly = props.from && !prefersCalm() ? structuredClone(props.from) : still()
 const d = shallowRef(jellyPath(jelly))
+const middleOf = ({ edges }: Jelly) => ({ x: (edges.left.value + edges.right.value) / 2, y: (edges.top.value + edges.bottom.value) / 2 })
+/** For what lies on the box and moves with it. */
+const middle = shallowRef(middleOf(jelly))
 let stop: (() => void) | null = null
 let timer = 0
 
@@ -49,10 +54,11 @@ function frame(dt: number) {
   for (const side of sides) {
     const upright = side === 'left' || side === 'right'
     const bend = speed(side) * 0.02 - (upright ? tall : wide) * 0.008
-    const most = 0.15 * Math.min(1, upright ? height : width)
+    const most = (props.give ?? 0.15) * Math.min(1, upright ? height : width)
     moving = pull(jelly.bends[side], (props.bulge?.[side] ?? 0) + Math.max(-most, Math.min(most, bend)), dt, 780, 15) || moving
   }
   d.value = jellyPath(jelly)
+  middle.value = middleOf(jelly)
   if (!moving) stop = null
   return moving
 }
@@ -62,6 +68,7 @@ function wake() {
   else {
     Object.assign(jelly, still())
     d.value = jellyPath(jelly)
+    middle.value = middleOf(jelly)
   }
 }
 
@@ -94,5 +101,6 @@ defineExpose({ jelly })
     <path v-if="glow" :d="d" fill="none" :stroke="glow" stroke-opacity="0.28" stroke-width="0.2" stroke-linejoin="round" />
     <path :d="d" :fill="fill" :stroke="stroke" :stroke-width="stroke && 0.045" :stroke-dasharray="dashed ? '0.13 0.09' : undefined" />
     <path v-if="gloss" :d="d" fill="url(#jelly-gloss)" stroke="url(#jelly-rim)" stroke-width="0.03" />
+    <slot v-bind="middle" />
   </g>
 </template>

@@ -133,17 +133,7 @@ const packPieces = areasOf('aaabbcadbbcdddbcceeecceee', 0.05)
           </text>
         </template>
         <template v-else>
-          <rect
-            :x="f.x + 0.2"
-            :y="f.y + 0.2"
-            width="0.6"
-            height="0.6"
-            rx="0.1"
-            :transform="`rotate(45 ${f.x + 0.5} ${f.y + 0.5})`"
-            fill="none"
-            stroke="var(--b)"
-            stroke-width="0.07"
-          />
+          <circle :cx="f.x + 0.5" :cy="f.y + 0.5" r="0.38" fill="var(--color-ink)" stroke="var(--color-fg)" stroke-width="0.06" />
           <text
             :x="f.x + 0.5"
             :y="f.y + 0.5"

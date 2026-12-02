@@ -1,11 +1,13 @@
+import { palette, shade } from '@/core/gridPointer'
 import { isMultiplier } from './rules'
 
 export const exponent = (value: number) => Math.round(Math.log2(value))
-/** Each doubling turns the hue a step, so equal values match at a glance. */
-export const colorOf = (value: number) => `oklch(0.8 0.13 ${(215 + exponent(value) * 31) % 360})`
+/** Around the colour wheel once, from 1 to 256. Doublings next to each other are easy to tell apart. */
+const wheel = [1, 6, 2, 3, 8, 0, 5, 4, 7].map((i) => palette[i]!)
+/** Equal values match at a glance. */
+export const colorOf = (value: number) => wheel[exponent(value) % wheel.length]!
+export const fillOf = (value: number) => shade(colorOf(value), 'var(--color-ink)', 0.1)
 
-/** Font size in container widths on a board of `size` cells, shrinking for long numbers. */
-export const fontOf = (value: number, size: number) => {
-  const digits = String(isMultiplier(value) ? 10 : value).length
-  return `${(100 / size) * (digits <= 2 ? 0.36 : digits === 3 ? 0.29 : 0.23)}cqw`
-}
+export const labelOf = (value: number) => (isMultiplier(value) ? `×${-value}` : String(value))
+/** Font size in cells, shrinking for long numbers. */
+export const fontOf = (value: number) => (isMultiplier(value) ? 0.3 : ([0.46, 0.46, 0.42, 0.34, 0.27][String(value).length] ?? 0.22))
