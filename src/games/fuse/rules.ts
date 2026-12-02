@@ -92,8 +92,6 @@ export function countsWork(cells: Cells): boolean {
   return fits(levels, x2, x4)
 }
 
-const moveKey = ({ from, to }: Move) => `${from}>${to}`
-
 /** `dead` is proven: no sequence of moves fuses the board. `unknown` means the budget ran out first. */
 export type Outlook = { status: 'solvable'; moves: Move[] } | { status: 'dead' } | { status: 'unknown' }
 
@@ -103,8 +101,9 @@ export type Outlook = { status: 'solvable'; moves: Move[] } | { status: 'dead' }
  * on the way of a known solution follows it straight away.
  */
 export function solve(size: number, start: Cells, prefer: readonly Move[] = [], budget = 20_000): Outlook {
-  const order = new Map(prefer.map((m, i) => [moveKey(m), i]))
-  const rank = (m: Move) => order.get(moveKey(m)) ?? prefer.length
+  const order = new Int32Array(start.length ** 2).fill(prefer.length)
+  prefer.forEach(({ from, to }, i) => (order[from * start.length + to] = i))
+  const rank = ({ from, to }: Move) => order[from * start.length + to]!
   const dead = new Set<string>()
   const path: Move[] = []
   let left = budget

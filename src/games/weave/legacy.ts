@@ -5,8 +5,8 @@ import { blankRuns, compatible, type WeavePuzzle, type WeaveWord } from './gener
 import { themes } from './legacyWords'
 
 /*
- * Puzzles from before `VARIED_FROM`, so a daily someone already started or finished stays the same.
- * Delete this file and legacyWords.ts once the last of those days is closed for results.
+ * Puzzles from before `VARIED_FROM`, so those dailies stay the same.
+ * Keep this file and legacyWords.ts for good, the archive still plays them.
  */
 
 const levels: Record<Difficulty, { rows: number; cols: number; words: [number, number]; blanks: [number, number] }> = {

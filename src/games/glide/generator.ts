@@ -1,5 +1,7 @@
+import { isRated, pickRated, type Quality } from '@/core/quality'
 import type { Difficulty } from '@/core/types'
 import { mulberry32, shuffle } from '@/lib/random'
+import { rateGlide } from './rating'
 import { shortest, type GlideBoard } from './rules'
 
 export interface GlidePuzzle extends GlideBoard {
@@ -14,7 +16,7 @@ const levels: Record<Difficulty, { size: number; walls: number; stars: number; m
 }
 
 /** Scatters walls and stars until the shortest way through has the length the difficulty asks for. */
-export function generateGlide(seed: number, difficulty: Difficulty): GlidePuzzle {
+function buildGlide(seed: number, difficulty: Difficulty): GlidePuzzle {
   const rng = mulberry32(seed)
   const { size, walls, stars, moves, spare } = levels[difficulty]
   const cells = Array.from({ length: size * size }, (_, i) => i)
@@ -25,3 +27,13 @@ export function generateGlide(seed: number, difficulty: Difficulty): GlidePuzzle
     if (best >= moves[0] && best <= moves[1]) return { ...board, limit: best + spare }
   }
 }
+
+export const glideQuality: Quality<GlidePuzzle> = {
+  build: buildGlide,
+  rate: rateGlide,
+  bands: { easy: [5, 9], medium: [11, 15], hard: [16, 22] },
+  tries: 30,
+}
+
+export const generateGlide = (seed: number, difficulty: Difficulty, day?: string): GlidePuzzle =>
+  isRated(day) ? pickRated(glideQuality, seed, difficulty) : buildGlide(seed, difficulty)
