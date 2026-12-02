@@ -3,11 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
-import { cellsAlong, palette, pointOnGrid, samples, type GridPoint } from '@/core/gridPointer'
+import { advance, palette, pointOnGrid, samples, type Track } from '@/core/gridPointer'
 import type { BoardEmits, BoardProps } from '@/core/types'
 import { colOf, rowOf } from '@/lib/grid'
 import type { WeavePuzzle } from './generator'
-import { match, settle, type WeaveState } from './rules'
+import { extend, match, read, settle, type WeaveState } from './rules'
 
 const props = defineProps<BoardProps<WeavePuzzle, WeaveState>>()
 const emit = defineEmits<BoardEmits<WeaveState>>()
@@ -78,71 +78,61 @@ const hintedStarts = computed(() =>
 )
 
 const isBlank = (cell: number) => !props.puzzle.letters[cell]
-const isFree = (cell: number) => !isBlank(cell) && !owner.value.has(cell) && !trace.value.includes(cell)
-
-/** Steps the trace one cell: back along itself, or forward onto a free neighbour. Returns false when blocked. */
-function stepTo(cell: number): boolean {
-  const index = trace.value.indexOf(cell)
-  if (index !== -1) {
-    if (index < trace.value.length - 1) {
-      trace.value = trace.value.slice(0, index + 1)
-      feedback.back()
-    }
-    return true
-  }
-  const tip = trace.value.at(-1)!
-  const touching =
-    Math.abs(rowOf(cell, cols.value) - rowOf(tip, cols.value)) + Math.abs(colOf(cell, cols.value) - colOf(tip, cols.value)) === 1
-  if (!touching || !isFree(cell)) return false
-  trace.value = [...trace.value, cell]
-  return true
-}
-
-/** Last pointer position the trace has followed, so each move walks the cells crossed since then. */
-let followed: GridPoint | null = null
+let track: Track | null = null
 /** The trace is stuck behind the finger; it bumps once, not on every cell the finger moves on. */
 let blocked = false
 
 function onPointerDown(e: PointerEvent) {
-  if (props.solved || !grid.value) return
-  const { cell } = pointOnGrid(grid.value, e, rows.value, cols.value)
-  if (isBlank(cell)) return
+  if (props.solved || !grid.value || !e.isPrimary || e.button !== 0) return
+  const point = pointOnGrid(grid.value, e, rows.value, cols.value)
+  if (isBlank(point.cell)) return
   grid.value.setPointerCapture(e.pointerId)
   moved.value = false
-  pointer.value = followed = pointOnGrid(grid.value, e, rows.value, cols.value)
-  trace.value = [cell]
+  pointer.value = point
+  track = { x: point.x, y: point.y, last: point.cell, held: null }
+  trace.value = [point.cell]
   blocked = false
-  if (!owner.value.has(cell)) feedback.step(0)
+  if (!owner.value.has(point.cell)) feedback.step(0)
 }
 
+/** Walks the cells the finger crossed since the last event, in order. */
 function onPointerMove(e: PointerEvent) {
-  if (!trace.value.length || !grid.value || !followed) return
-  const el = grid.value
-  const before = trace.value.length
+  if (!e.isPrimary || !trace.value.length || !grid.value || !track) return
+  const start = trace.value
+  let current = start
   for (const sample of samples(e)) {
-    const point = pointOnGrid(el, sample, rows.value, cols.value, 0.2)
+    const point = pointOnGrid(grid.value, sample, rows.value, cols.value, 0.2)
     pointer.value = point
-    const crossed = cellsAlong(followed, point, cols.value)
-    if (!point.settled && crossed.at(-1) === point.cell) crossed.pop()
-    if (!crossed.length) continue
-    moved.value = true
-    followed = point
-    if (owner.value.has(trace.value[0]!)) continue
-    for (const cell of crossed) {
-      const wasBlocked = blocked
-      blocked = !stepTo(cell)
-      if (blocked && !wasBlocked) feedback.bump()
-      if (blocked) break
+    for (const cell of advance(track, point, cols.value)) {
+      moved.value = true
+      if (owner.value.has(start[0]!)) continue
+      const next = extend(props.puzzle, props.state, current, cell)
+      if (!next && !blocked) feedback.bump()
+      blocked = !next
+      current = next ?? current
     }
   }
-  const added = trace.value.length - before
-  for (let k = 0; k < added; k++) feedback.step(before + k, k * 0.026)
+  trace.value = current
+  if (current.length < start.length) feedback.back()
+  for (let k = start.length; k < current.length; k++) feedback.step(k, (k - start.length) * 0.026)
 }
 
-function onPointerUp() {
-  const path = trace.value
+function onPointerUp(e: PointerEvent) {
+  if (!e.isPrimary) return
+  // A flick often ends well past the last move event.
+  onPointerMove(e)
+  finish()
+}
+
+function cancel() {
   trace.value = []
-  pointer.value = followed = null
+  pointer.value = track = null
+}
+
+function finish() {
+  const path = trace.value
+  const held = track?.held ?? null
+  cancel()
   if (!path.length || props.solved) return
   const start = path[0]!
   if (!moved.value && owner.value.has(start)) {
@@ -151,9 +141,9 @@ function onPointerUp() {
     emit('update:state', { ...props.state, found: props.state.found.filter((f) => f.word !== owner.value.get(start)) })
     return
   }
-  if (path.length < 2) return
-  const word = match(props.puzzle, props.state, path)
-  if (word === null) {
+  if (owner.value.has(start)) return
+  const result = read(props.puzzle, props.state, path, held)
+  if (!result) {
     if (path.length > 2) {
       emit('spill')
       shaking.value = true
@@ -161,10 +151,11 @@ function onPointerUp() {
     }
     return
   }
+  const { word, cells: spelt } = result
   emit('checkpoint')
   fresh.value = word
-  feedback.sweep(path.length, 0.055, props.state.found.length * 2)
-  emit('update:state', { ...props.state, found: [...props.state.found, { word, cells: settle(props.puzzle, props.state, word, path) }] })
+  feedback.sweep(spelt.length, 0.055, props.state.found.length * 2)
+  emit('update:state', { ...props.state, found: [...props.state.found, { word, cells: settle(props.puzzle, props.state, word, spelt) }] })
 }
 
 watch(
@@ -226,8 +217,8 @@ watch(
           @pointerdown="onPointerDown"
           @pointermove="onPointerMove"
           @pointerup="onPointerUp"
-          @pointercancel="trace = []"
-          @lostpointercapture="trace.length && onPointerUp()"
+          @pointercancel="cancel"
+          @lostpointercapture="trace.length && finish()"
         >
           <svg :viewBox="`0 0 ${cols} ${rows}`" class="absolute inset-0 size-full overflow-visible">
             <defs>
