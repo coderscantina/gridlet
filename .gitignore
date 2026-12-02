@@ -1,4 +1,5 @@
 node_modules
 dist
+dist-api
 *.local
 .DS_Store

@@ -1,0 +1,64 @@
+import type { Player } from '@/core/contract'
+import { rankKey, type Challenge, type Passkey, type Result, type Store } from './store'
+
+const byRank = (a: Result, b: Result) => (rankKey(a) < rankKey(b) ? -1 : 1)
+
+/** For tests and the dev server. Everything is gone after a restart. */
+export function memoryStore(): Store {
+  const challenges = new Map<string, { challenge: Challenge; expiresAt: number }>()
+  const players = new Map<string, { player: Player; passkeys: Map<string, Passkey>; sessions: Map<string, number> }>()
+  let results: Result[] = []
+  const board = (game: string, day: string) => results.filter((r) => r.game === game && r.day === day).sort(byRank)
+
+  return {
+    async putChallenge(id, challenge, expiresAt) {
+      challenges.set(id, { challenge, expiresAt })
+    },
+    async takeChallenge(id, now) {
+      const entry = challenges.get(id)
+      challenges.delete(id)
+      return entry && entry.expiresAt > now ? entry.challenge : null
+    },
+    async createPlayer(player, passkey) {
+      players.set(player.id, { player, passkeys: new Map([[passkey.id, passkey]]), sessions: new Map() })
+    },
+    async getPlayers(ids) {
+      return ids.flatMap((id) => players.get(id)?.player ?? [])
+    },
+    async renamePlayer(player) {
+      const entry = players.get(player.id)
+      if (entry) entry.player = player
+    },
+    async deletePlayer(id) {
+      players.delete(id)
+      results = results.filter((r) => r.playerId !== id)
+    },
+    async getPasskeys(playerId) {
+      return [...(players.get(playerId)?.passkeys.values() ?? [])]
+    },
+    async putPasskey(playerId, passkey) {
+      players.get(playerId)?.passkeys.set(passkey.id, passkey)
+    },
+    async putSession(playerId, tokenHash, expiresAt) {
+      players.get(playerId)?.sessions.set(tokenHash, expiresAt)
+    },
+    async hasSession(playerId, tokenHash, now) {
+      return (players.get(playerId)?.sessions.get(tokenHash) ?? 0) > now
+    },
+    async deleteSession(playerId, tokenHash) {
+      players.get(playerId)?.sessions.delete(tokenHash)
+    },
+    async addResult(result) {
+      if (!results.some((r) => r.playerId === result.playerId && r.game === result.game && r.day === result.day)) results.push(result)
+    },
+    async getResult(playerId, game, day) {
+      return results.find((r) => r.playerId === playerId && r.game === game && r.day === day) ?? null
+    },
+    async topResults(game, day, limit) {
+      return board(game, day).slice(0, limit)
+    },
+    async countResults(game, day, than) {
+      return board(game, day).filter((r) => !than || rankKey(r) < rankKey(than)).length
+    },
+  }
+}
