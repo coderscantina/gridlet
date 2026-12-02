@@ -28,7 +28,7 @@ const choosing = ref(false)
 /** Gridlet is published by Coder's Cantina. Its website has these pages in English only. */
 const legal = {
   imprint: 'https://www.coderscantina.com/legal/imprint',
-  privacy: 'https://www.coderscantina.com/legal/data-privacy',
+  privacy: 'https://www.coderscantina.com/legal/gridlet-privacy',
 } as const
 
 const { player, openDialog } = usePlayer()
