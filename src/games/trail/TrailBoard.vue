@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
-import { feedback } from '@/core/feedback'
+import { feedback, WAVE_MS } from '@/core/feedback'
 import { useHeat } from '@/core/heat'
 import { advance, mix, pointOnGrid, samples, shade, type Track } from '@/core/gridPointer'
 import { burst } from '@/core/particles'
 import type { BoardEmits, BoardProps } from '@/core/types'
 import { colOf, rowOf } from '@/lib/grid'
+import { animate, prefersCalm } from '@/lib/motion'
 import { adjacency, type TrailPuzzle } from './generator'
 import { expectedAfter, finish, follow, steer, type Point } from './routing'
+import TrailFlame from './TrailFlame.vue'
 import type { TrailState } from '.'
 
 const props = defineProps<BoardProps<TrailPuzzle, TrailState>>()
@@ -22,10 +24,11 @@ const BURST = Array.from({ length: 8 }, (_, k) => ({ dx: Math.cos((k * Math.PI) 
 
 const CHALK = shade('var(--color-fg)', 'var(--color-ink)', 0.2)
 const CHALK_DUST = ['#e4e1db', '#9c9993']
-const EMBERS = ['#ffd166', '#f5a03c', '#ee6a2c', '#c93a22', '#6b2318']
+const EMBERS = ['#ffd166', '#ff9a3c', '#e8552e', '#8c2a1c']
 
 const root = ref<HTMLElement>()
 const hit = ref<HTMLElement>()
+const flame = useTemplateRef('flame')
 const dragging = ref(false)
 const pointer = ref<Point | null>(null)
 const shaking = ref(false)
@@ -39,8 +42,6 @@ const adj = computed(() => adjacency(props.puzzle))
 const last = computed(() => Math.max(...props.puzzle.numbers))
 const path = computed(() => props.state.path)
 const head = computed(() => path.value.at(-1))
-/** Segments drawn at speed, with the heat they were drawn at. They glow and cool down. */
-const hot = ref(new Map<string, number>())
 const order = computed(() => new Map(path.value.map((cell, i) => [cell, i])))
 const nextNumber = computed(() => expectedAfter(props.puzzle, path.value))
 const startCell = computed(() => props.puzzle.numbers.indexOf(1))
@@ -108,39 +109,81 @@ const part = (point: Point) => ({ x: point.x / size.value, y: point.y / size.val
 
 /** Below this the line only draws, above it sparks fly. */
 const WARM = 0.22
-/** From here on the tip is on fire. */
-const BURNING = 0.55
+/** The tip catches fire here, and the flame is at its full size at `BLAZING`. */
+const BURNING = 0.42
+const BLAZING = 0.85
 
-/** Keeps flames on the tip while the line is hot, also when the finger pauses for a moment. */
-const heat = useHeat((now, dt) => {
-  root.value?.style.setProperty('--heat', now.toFixed(3))
-  if (!now) hot.value = new Map()
-  if (now < BURNING || !tip.value || props.solved || props.dry) return
-  const fury = (now - BURNING) / (1 - BURNING)
+/** A few embers that come off the flame's point and rise. `rate` is per second, whatever the frame rate. */
+function embers(from: Point, rate: number, dt: number) {
   const cell = hit.value!.clientWidth / size.value
-  burst(hit.value, part(tip.value), {
-    shape: 'glow',
+  burst(hit.value, part(from), {
+    shape: 'drop',
     colors: EMBERS,
     cools: true,
-    // Per second, whatever the frame rate.
-    count: Math.floor((45 + fury * 75) * dt + Math.random()),
-    size: [cell * 0.16, cell * (0.3 + fury * 0.22)],
-    life: [260, 560],
-    speed: [10, 70],
-    gravity: -420,
-    drag: 0.6,
+    count: Math.floor(rate * dt + Math.random()),
+    size: [cell * 0.07, cell * 0.17],
+    life: [350, 800],
+    speed: [15, 80],
+    angle: -Math.PI / 2,
+    spread: 2,
+    gravity: -260,
+    drag: 0.5,
   })
+}
+
+/** Where the tip was in the last frame. */
+let burnt: Point | null = null
+
+/** Keeps the tip on fire while the line is hot, also when the finger pauses for a moment. */
+const heat = useHeat((now, dt) => {
+  root.value?.style.setProperty('--heat', now.toFixed(3))
+  const to = tip.value
+  // The win has its own flame.
+  if (!now || !to || props.solved || props.dry) {
+    burnt = null
+    if (!props.solved) flame.value?.douse()
+    return
+  }
+  const moved = burnt ? Math.hypot(to.x - burnt.x, to.y - burnt.y) : 0
+  burnt = to
+  const fury = Math.min(1, Math.max(0, (now - BURNING) / (BLAZING - BURNING)))
+  const point = flame.value?.burn([...path.value.map((cell) => ({ x: x(cell), y: y(cell) })), to], fury, moved, dt)
+  if (point) embers(point, 8 + fury * 18, dt)
 })
+
+let stopRun: (() => void) | null = null
+onBeforeUnmount(() => stopRun?.())
+
+/** The solved line burns through once, from 1 to the last number, and the flame arrives as the chord lands. */
+function burnThrough() {
+  if (prefersCalm()) return
+  const line = path.value.map((cell) => ({ x: x(cell), y: y(cell) }))
+  const cellsPerSecond = (line.length - 1) / (WAVE_MS / 1000)
+  let at = 0
+  let left = 1
+  stopRun?.()
+  stopRun = animate((dt) => {
+    const before = at
+    at = Math.min(line.length - 1, at + cellsPerSecond * dt)
+    const i = Math.floor(at)
+    const [a, b] = [line[i]!, line[i + 1] ?? line[i]!]
+    const head = { x: a.x + (b.x - a.x) * (at - i), y: a.y + (b.y - a.y) * (at - i) }
+    if (at === line.length - 1) left = Math.max(0, left - dt / 0.35)
+    const point = flame.value?.burn([...line.slice(0, i + 1), head], left, at - before, dt)
+    if (point) embers(point, 70, dt)
+    if (!left) flame.value?.douse()
+    return left > 0
+  })
+}
 
 /** Sparks off a cell the finger just drew, thrown back against its direction. Chalk only leaves dust. */
 function strike(from: number, to: number) {
   const now = heat.add(1)
   if (now < WARM) return
-  if (!props.dry) hot.value = new Map(hot.value).set(`${from}-${to}`, now)
   burst(hit.value, part({ x: x(to), y: y(to) }), {
     ...(props.dry
       ? { shape: 'drop', colors: CHALK_DUST, size: [1.5, 3.5] }
-      : { shape: 'spark', colors: now > BURNING ? ['#fff6d6', '#ffd166', '#f5a03c'] : ['#ffffff', '--a', '--b'], size: [1.2, 2.6] }),
+      : { shape: 'spark', colors: now > BURNING ? ['#fff0b8', '#ffbe3d', '#ff7a24'] : ['#ffffff', '--a', '--b'], size: [1.2, 2.6] }),
     count: Math.round(2 + now * 9),
     life: [220, 520],
     speed: [60, 130 + now * 300],
@@ -290,23 +333,7 @@ watch(
     feedback.solved(path.value.length, waveStep.value / 1000)
     heat.quench()
     emit('finale', hit.value!.querySelector('[data-last]')!)
-    // A comet runs the whole line and reaches the last number as the chord lands.
-    path.value.forEach((cell, i) =>
-      setTimeout(
-        () =>
-          burst(hit.value, part({ x: x(cell), y: y(cell) }), {
-            shape: 'spark',
-            colors: ['#ffffff', '--a', '--b'],
-            count: 5,
-            size: [1.5, 3],
-            life: [250, 600],
-            speed: [60, 260],
-            gravity: 380,
-            drag: 0.8,
-          }),
-        i * waveStep.value,
-      ),
-    )
+    burnThrough()
   },
   { flush: 'post' },
 )
@@ -393,7 +420,7 @@ function onKey(e: KeyboardEvent) {
           data-anim
         />
         <line v-for="(wall, i) in walls" :key="`w${i}`" v-bind="wall" stroke="var(--color-fg)" stroke-width="0.09" stroke-linecap="round" />
-        <g :class="solved && 'animate-glow'">
+        <g>
           <line
             v-for="(seg, i) in segments"
             :key="seg.key"
@@ -410,21 +437,6 @@ function onKey(e: KeyboardEvent) {
             :style="solved ? { animation: `wave 700ms ease ${i * waveStep}ms both` } : { animationDelay: `${delayOf(i)}ms` }"
             data-anim
           />
-          <g class="pointer-events-none">
-            <line
-              v-for="seg in segments.filter((s) => hot.has(s.key))"
-              :key="`hot-${seg.key}`"
-              :x1="x(seg.from)"
-              :y1="y(seg.from)"
-              :x2="x(seg.to)"
-              :y2="y(seg.to)"
-              :stroke="hot.get(seg.key)! > BURNING ? '#ffe2a0' : '#ffffff'"
-              stroke-width="0.46"
-              stroke-linecap="round"
-              class="animate-cool"
-              :style="{ '--glow': hot.get(seg.key)! * 0.9 }"
-            />
-          </g>
           <line
             v-if="tip && head !== undefined && !solved"
             :x1="x(head)"
@@ -436,8 +448,16 @@ function onKey(e: KeyboardEvent) {
             stroke-linecap="round"
           />
         </g>
+        <circle
+          v-if="tip && !solved"
+          :cx="tip.x"
+          :cy="tip.y"
+          r="1.1"
+          fill="url(#trail-heat)"
+          style="opacity: calc(var(--heat, 0) * 0.45)"
+        />
+        <TrailFlame ref="flame" />
         <template v-if="tip && !solved">
-          <circle :cx="tip.x" :cy="tip.y" r="0.95" fill="url(#trail-heat)" style="opacity: calc(var(--heat, 0) * 0.85)" />
           <circle
             :cx="tip.x"
             :cy="tip.y"

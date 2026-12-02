@@ -35,7 +35,7 @@ Settled 2026-12-02.
 - Top bar: back, name with mode and difficulty below, the timer as plain tabular text, help. Progress is a 4px line in the game's colour. Scored 8.
 - Undo, Clear and Hint form one toolbar with hairline dividers; the hint count sits inline. Scored 9.
 - Plots are drawn as jelly: the edge in front bulges, the sides thin out behind it, the preview leans towards the finger. A plot that is pushed against dents, hints ooze out of their clue, and removed plots are sucked back into it. Not an SVG blur filter, that is slow on phones at board size.
-- Trail heats up with the player's speed: sparks first, then the tip burns and the line glows behind it. Going back or a wrong number puts it out. In chalk there is only dust.
+- Trail heats up with the player's speed: sparks first, then the tip catches fire. The flame is one drawn shape in four flat colours that lies on the line, trails further behind the faster it goes, and stands up when the finger rests. Going back or a wrong number puts it out. In chalk there is only dust. A solved line burns through once, from 1 to the last number. Settled 2026-12-02. Lost: a cloud of soft glowing blobs, with a pale tint on the hot part of the line.
 - Fuse: a fired tile hits after 120 ms, and the new number shows on impact. The neighbours are pushed away. After the last merge a lit fuse runs around the tile, it blows up and comes back whole.
 - Weave: letters of a found word fly to their slots. A miss turns red and fades.
 - Plots: a drag stops at placed rectangles. Keep pushing for 450 ms and they fade, then give way. Faded means "this drag replaces it". Settled 2026-12-02. Lost: replacing whatever the drag touched.
