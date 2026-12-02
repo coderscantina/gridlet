@@ -37,6 +37,9 @@ export interface WinOutcome {
   earnedFreeze: boolean
 }
 
+/** Results from before there was ink can't tell, and don't count. */
+export const isFlawless = ({ hints, drops }: DailyResult) => !hints && drops === 0
+
 export const MAX_FREEZES = 2
 const FREEZE_EVERY = 7
 

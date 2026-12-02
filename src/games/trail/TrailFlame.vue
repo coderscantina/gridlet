@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { shallowRef } from 'vue'
 import type { Point } from '@/lib/curve'
-import { sheetPath, sheets, spine } from './flame'
+import { sheetPath, sheets, spine } from '@/lib/flame'
 
 /** The burning end of the line. The board moves it frame by frame, so only this component is drawn again. */
 const paths = shallowRef<string[]>([])

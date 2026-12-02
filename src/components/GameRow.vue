@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { CheckCircleIcon } from '@heroicons/vue/16/solid'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { useProgress } from '@/core/progress'
 import type { Game } from '@/core/registry'
-import { formatTime } from '@/lib/utils'
 import GameArt from './GameArt.vue'
+import SolvedStatus from './SolvedStatus.vue'
 
 /** A game outside the rotation: the same links as its card, in one row. */
 const props = defineProps<{ game: Game }>()
@@ -28,9 +27,7 @@ const link = (mode: 'daily' | 'train') => ({ name: 'play', params: { gameId: pro
       <GameArt :game="game.id" class="size-13 shrink-0" />
       <span class="min-w-0">
         <span class="block font-display text-lg leading-tight font-bold">{{ t(`games.${game.id}.name`) }}</span>
-        <span v-if="today" class="flex items-center gap-1 text-sm font-semibold text-success tabular-nums">
-          <CheckCircleIcon class="size-4" />{{ t('home.solvedIn', { time: formatTime(today.ms) }) }}
-        </span>
+        <SolvedStatus v-if="today" :result="today" class="mt-0.5 text-[15px] leading-5" />
         <span v-else class="block truncate text-sm text-muted">{{ t('home.playDaily') }}</span>
       </span>
     </RouterLink>

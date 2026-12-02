@@ -27,7 +27,6 @@
   --animate-draw: draw 120ms ease-out forwards;
   --animate-rise: rise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-wave: wave 900ms ease both;
-  --animate-flicker: flicker 1.6s ease-in-out infinite;
   --animate-glow: glow 2.4s ease-in-out infinite;
   --animate-ripple: ripple 520ms ease-out both;
   --animate-twinkle: twinkle 2.6s ease-in-out infinite;
@@ -177,15 +176,6 @@
     40% {
       transform: scale(1.12);
       filter: brightness(1.6);
-    }
-  }
-  @keyframes flicker {
-    0%,
-    100% {
-      transform: rotate(-3deg) scale(1);
-    }
-    50% {
-      transform: rotate(3deg) scale(1.08);
     }
   }
   @keyframes ripple {

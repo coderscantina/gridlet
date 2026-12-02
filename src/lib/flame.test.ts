@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { sheetPath, sheets, spine, walkBack } from './flame'
+import { sheetPath, sheets, spine, standing, walkBack } from './flame'
 
 const corner = [
   { x: 0.5, y: 0.5 },
@@ -23,4 +23,12 @@ test('a resting flame stands up', () => {
 test('every sheet is drawable, also on a line of one point', () => {
   for (const line of [corner, corner.slice(0, 1)])
     for (const sheet of sheets) expect(sheetPath(spine(line, 2, 0.6, 1.3), sheet, 1, 1.3)).not.toMatch(/NaN|Infinity/)
+})
+
+test('a standing flame has a path per sheet, from the first spark on', () => {
+  for (const size of [0.02, 1]) {
+    const paths = standing(size, 1.3)
+    expect(paths).toHaveLength(sheets.length)
+    expect(paths.join('')).not.toMatch(/NaN|Infinity/)
+  }
 })

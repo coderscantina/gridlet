@@ -108,20 +108,20 @@ const countdown = computed(() => formatTime(msUntilTomorrow(now.value)))
         </div>
 
         <div class="animate-rise rounded-2xl bg-surface/90 p-5 ring-1 ring-line [animation-delay:120ms]">
-          <div class="flex items-center gap-4">
-            <StreakFlame :count="progress.overallStreak.value" class="size-12" />
+          <div class="flex items-center gap-3">
+            <StreakFlame :count="progress.overallStreak.value" embers class="h-24 w-18" />
             <div>
-              <p class="font-display text-5xl leading-none font-bold tabular-nums">{{ progress.overallStreak.value }}</p>
+              <p class="font-display text-6xl leading-none font-bold tabular-nums">{{ progress.overallStreak.value }}</p>
               <p class="mt-1 text-sm font-semibold whitespace-nowrap text-muted">{{ t('home.dayStreak', progress.overallStreak.value) }}</p>
             </div>
-            <p
-              class="ml-auto flex items-center gap-1.5 self-start rounded-lg bg-raised px-2.5 py-1 text-xs font-semibold text-muted tabular-nums"
-            >
+          </div>
+          <div class="mt-4 mb-3 flex items-center justify-between gap-3 text-xs font-semibold text-muted">
+            <p>{{ t('home.week') }}</p>
+            <p class="flex items-center gap-1.5 rounded-lg bg-raised px-2.5 py-1 tabular-nums">
               <ClockIcon class="size-3.5" />
               {{ t('home.nextIn', { time: countdown }) }}
             </p>
           </div>
-          <p class="mt-5 mb-2 text-xs font-semibold text-muted">{{ t('home.week') }}</p>
           <WeekStrip :today="progress.today" :level="level" />
         </div>
       </section>

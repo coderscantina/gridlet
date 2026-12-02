@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useClipboard, useTransition } from '@vueuse/core'
-import { LightBulbIcon, PaintBrushIcon, PencilIcon, ShieldCheckIcon, TrophyIcon } from '@heroicons/vue/16/solid'
+import { LightBulbIcon, PaintBrushIcon, PencilIcon, TrophyIcon } from '@heroicons/vue/16/solid'
 import { ArrowRightIcon, CheckIcon, ShareIcon } from '@heroicons/vue/20/solid'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -15,6 +15,7 @@ import { prefersCalm } from '@/lib/motion'
 import { formatTime } from '@/lib/utils'
 import FlawlessSeal from './FlawlessSeal.vue'
 import LeaderboardPanel from './LeaderboardPanel.vue'
+import SnowflakeMark from './SnowflakeMark.vue'
 import StreakFlame from './StreakFlame.vue'
 import WeekStrip from './WeekStrip.vue'
 
@@ -160,13 +161,13 @@ async function share() {
             v-if="earnedFreeze"
             class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-frost px-3 py-1.5 text-ink [animation-delay:350ms]"
           >
-            <ShieldCheckIcon class="size-4" />{{ t('win.freezeEarned') }}
+            <SnowflakeMark class="size-4" />{{ t('win.freezeEarned') }}
           </span>
         </div>
 
         <div v-if="mode === 'daily'" class="mt-6 animate-rise rounded-2xl bg-ink/60 p-4 ring-1 ring-line [animation-delay:300ms]">
           <div class="flex items-center justify-center gap-3">
-            <StreakFlame :count="streak" class="size-10" />
+            <StreakFlame :count="streak" embers class="h-16 w-12" />
             <p class="font-display text-4xl font-extrabold tabular-nums">{{ Math.round(shownStreak) }}</p>
             <p class="text-left text-sm leading-tight font-semibold text-fg/85">{{ t('home.dayStreak', streak) }}</p>
           </div>

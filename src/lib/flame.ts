@@ -1,4 +1,4 @@
-import { closed, type Point } from '@/lib/curve'
+import { closed, type Point } from './curve'
 
 /** One sheet of the flame. The sheets lie on top of each other, hotter and smaller towards the middle. */
 export interface Sheet {
@@ -95,4 +95,21 @@ export function sheetPath(middle: readonly Point[], { radius, reach }: Sheet, si
   })
   // Seen from the head, `left` is on the side the cap ends on.
   return closed([...cap, ...left, ...right.reverse()])
+}
+
+/** Tongues of a flame that burns on the spot, in its own units: it is about 1 wide and stands on 0, 0. */
+const tongues = [
+  { x: -0.2, y: -0.02, width: 0.62, height: 0.42, pace: 0.62, phase: 2.1 },
+  { x: 0.21, y: -0.02, width: 0.58, height: 0.56, pace: 0.7, phase: 4.4 },
+  { x: 0, y: 0, width: 0.92, height: 1.05, pace: 0.54, phase: 0 },
+]
+
+/** A standing flame, one path per sheet. The tongues dance at their own pace and melt into one shape. */
+export function standing(size: number, time: number): string[] {
+  const parts = tongues.map(({ x, y, width, height, pace, phase }) => {
+    const at = time * pace + phase
+    const stretch = 1 + Math.sin(at * 5.3) * 0.1 + Math.sin(at * 8.9) * 0.06
+    return { middle: spine([{ x, y }], 0, height * size * stretch, at), width: width * size, at }
+  })
+  return sheets.map((sheet) => parts.map(({ middle, width, at }) => sheetPath(middle, sheet, width, at)).join(''))
 }

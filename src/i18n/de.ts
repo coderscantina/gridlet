@@ -75,11 +75,10 @@ export default {
     nextIn: 'Neue Rätsel in {time}',
     playDaily: 'Heute spielen',
     joinToPlay: 'Mitmachen',
-    solvedIn: 'Gelöst in {time}',
+    solved: 'Gelöst',
     train: 'Üben',
     dayStreak: 'Tag in Folge | Tage in Folge',
     week: 'Diese Woche',
-    statsSolved: 'Tagesrätsel',
     statsBest: 'Bestzeit',
     statsMax: 'Rekord',
     streakRules:
