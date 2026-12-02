@@ -5,6 +5,8 @@ import SharpEmblem from './SharpEmblem.vue'
 import SmoothEmblem from './SmoothEmblem.vue'
 
 export { default as FlawlessEmblem } from './FlawlessEmblem.vue'
+export { stillEmblems } from './still'
+export { BrilliantEmblem, GotItEmblem, NailedEmblem, SharpEmblem, SmoothEmblem }
 
 /** What a result that wasn't flawless can be called, each with its own drawing. The names are keys of `win.titles`. */
 const praises = [

@@ -21,15 +21,37 @@ Settled 2026-12-02.
 - A solved board has `WAVE_MS` for its own finish, then the chord and the confetti land together. Boards emit `finale` with the element the confetti comes from, and how long the result should wait if they have more to show.
 - With reduced motion there are no particles, springs or delays, and every game plays the same.
 
+## Sound
+
+Settled 2026-12-02. Nobody has tuned these by ear yet, so the instruments are open to change.
+
+- Every game plays the same tunes on its own instrument, close to what its pieces are made of: Trail a mallet, Plots a rubber band, Weave a harp, Fuse a bell, Glide a glass, Perch a flute, Pack a xylophone. What isn't a tune (bumps, thuds, drips, errors) sounds the same everywhere.
+- Gridlet's melody is five notes, three steps up, one back and home on top. It follows every win chord and ends the day's finale. Turning the sound on plays it.
+- Finale: each solved game plays a part on its instrument, in the order of the games, then all land on one chord together with the confetti.
+- Music is off until the player turns it on, with the same button as the sound: sound, sound and music, silence. It only plays while a board is being solved. A pad is there from the start, then bass, the game's instrument and a high echo join as the board fills. Its chords go with the notes of the moves.
+
 ## Home
 
 - Header: the Gridlet mark (a 3×3 dot grid with a line half drawn through it) beside the wordmark. No app-icon tile. Scored 8.
 - Top: date, then a greeting by time of day (night owl before 5, early, morning, lunch 11 to 14, afternoon, evening, "still up?" from 22), then one progress segment per daily the player aims for with "1 of 3 done today". Solved dailies fill them from the left in their game's gradient, whichever games they are. No marketing headline. Lost: the tagline headline.
+- Run: one gradient button under the segments starts the day's run, goes on with the next game, or opens the finished day.
 - Streak flame: Trail's flame, standing: three tongues that dance at their own pace and melt into one shape in the same four colours. It grows over the first seven days. A streak held by a freeze is the same flame as still ice, no streak is a grey one. The big one and the one in the result throw embers. It only moves while it is on screen. Settled 2026-12-02. Lost: a tilting fire icon, and a shield in its place.
 - Streak panel: the big flame beside the big number and "day streak", then "This week" with the countdown chip on the same line, and the square week tiles that fill from the bottom by the share of dailies done. Scored 8. Lost: a plain sentence ("3 days in a row") with round day markers (round 1: "old flame is better, old week is better").
+- The day streak has freezes of its own, shown as snowflakes in the corner of its panel. A week tile that a freeze covered shows one too.
 - Game card, top to bottom: puzzle drawing on a gradient tint, name (largest text on the card) with one chip holding the flame, the streak and two snowflakes for the freezes, grey when not earned. Then the tagline, three stat tiles, and one row of equal height: the gradient "Play today's" button or the result, plus a filled "Practice" button. The tiles are best time, flawless dailies out of all solved, and top streak, on a faint tint of the game's colour with an icon beside the value. The result is a seal (flawless) or a round check, the time, one word and a chevron, on a tint of the game's colours. Settled 2026-12-02. Lost: the record as a small line below the button ("liked the old card layout better"), a green outlined "Solved in" block that read as a disabled field, a tile for the number of dailies, gradient icon tiles and stat tiles that competed with the name (round 2: "drastically improve information hierarchy"), and a stats sentence instead of tiles (round 1: "keep the stats cards").
 - Daily games: the picked games are cards under "Your daily games", with a "Choose" button beside the heading. The others are compact rows under "More games". Three or six cards make rows of three on wide screens. The week tiles fill by the goal of their own day, so a new choice never changes the past.
 - Footer: imprint and privacy as plain muted text links to coderscantina.com, below the streak rules.
+
+## Day and progress
+
+Settled 2026-12-02.
+
+- Every day has a seal: a mirrored pattern of rounded blocks on 5×5, made from the date, in the colours of one game. It fills from the middle with every solved daily. A flawless day gets a small white star.
+- Day page: the seal, the date, one title ("1 of 3 done today", "Day complete", "Flawless day"), the total time, the next game as the only gradient button, then all games as rows. It is the end of a run and the way into past dailies. Right after the last game it plays the finale: the seal fills block by block, the time counts up, then chord and confetti.
+- A run goes from result to result: the gradient button at the bottom of a result stays in view and leads to the next game in that game's colours, then to the day. Lost: a list of open games below the leaderboard.
+- Progress page: the month as a calendar of seals, mastery, emblems. No points, no levels to grind. Each of the five mastery ranks asks for something new (solve, return, stay clean, go hard, both).
+- Emblems are the drawings of the results. On show together they rest, and those not earned yet are grey.
+- A past daily fills its day and counts for mastery and emblems, never for streaks or leaderboards.
 
 ## Play
 
@@ -62,4 +84,4 @@ Settled 2026-12-02.
 - How to play: puzzle drawing on a gradient tint, then the rules with coloured step numbers, then the gradient button. Scored 9. Lost: muted plain numbers and a solid button (round 1).
 - Emblems: every title has its own drawing above it that acts out the word once: the flawless seal is stamped on, gets its check and catches the light, "Brilliant!" is a cut stone, "Nailed it!" a hammer and nail, "Smooth." a drop on a wave, "Got it!" a last puzzle piece, "Sharp!" a block cut in two. They use the game's gradient, come together in one moment with sparks and a ring, and then rest. Only the flawless one has rays and stars that keep moving. Titles take turns. Settled 2026-12-02. Lost: titles without a drawing.
 - Flawless result: "Flawless!" as the title and "No hints, no corrections" below. The glow behind it is stronger. The check is ink on the gradient, not a hole in it, and no text on the tint uses the accent. Other results show what they cost as badges in the text colour. Settled 2026-12-02. Lost: a small green badge among the others.
-- Result: centred title ("Nailed it!"), gradient time, flat badges, streak panel with the week tiles, share, up next. The panels are darker than the dialog, not lighter. A personal best and an earned freeze are solid badges with ink text. Scored 8. Lost: a left-aligned sentence layout with plain time (round 1: "keep the old one, but with the new neutrals").
+- Result: centred title ("Nailed it!"), gradient time, flat badges, streak panel with the week tiles, leaderboard, share, and the next game in view at the bottom. New ranks and emblems are badges in the game's gradient. The panels are darker than the dialog, not lighter. A personal best and an earned freeze are solid badges with ink text. Scored 8. Lost: a left-aligned sentence layout with plain time (round 1: "keep the old one, but with the new neutrals").

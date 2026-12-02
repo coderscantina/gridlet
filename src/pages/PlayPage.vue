@@ -21,6 +21,7 @@ import { useOutbox } from '@/core/outbox'
 import { useProgress, type WinOutcome } from '@/core/progress'
 import { celebrate } from '@/core/particles'
 import { findGame } from '@/core/registry'
+import { useRun } from '@/core/run'
 import { loadSession, saveSession } from '@/core/session'
 import { useSettings } from '@/core/settings'
 import { useStopwatch } from '@/core/stopwatch'
@@ -29,7 +30,7 @@ import { puzzleNumber } from '@/lib/dates'
 import { randomSeed } from '@/lib/random'
 import { formatTime } from '@/lib/utils'
 
-const props = defineProps<{ gameId: string; mode: Mode }>()
+const props = defineProps<{ gameId: string; mode: Mode; day?: string }>()
 
 const route = useRoute()
 const router = useRouter()
@@ -37,16 +38,19 @@ const { t } = useI18n()
 const progress = useProgress()
 const outbox = useOutbox()
 const settings = useSettings()
+const journey = useRun()
 
 const entry = findGame(props.gameId)!
 const game: GameDefinition = entry
-const day = progress.today
 const isDaily = props.mode === 'daily'
+const day = props.day || progress.today
+/** Played from the calendar, after its day was over. */
+const late = day !== progress.today
 const difficulty = (isDaily ? dailyDifficulty(day) : route.query.level) as Difficulty
 const seed = isDaily ? dailySeed(entry.id, day) : Number(route.query.seed)
 const puzzle = game.generate(seed, difficulty, isDaily ? day : undefined)
 
-const earlier = isDaily ? progress.dailyResult(game.id) : undefined
+const earlier = isDaily ? progress.dailyResult(game.id, day) : undefined
 const session = isDaily ? loadSession(game.id, day) : null
 const state = shallowRef(session?.state ?? (earlier ? solution() : game.initialState(puzzle)))
 const solved = ref(Boolean(earlier))
@@ -63,6 +67,8 @@ const stopwatch = useStopwatch(earlier?.ms ?? session?.ms ?? 0)
 if (earlier) stopwatch.stop()
 
 const outcome = ref<WinOutcome | null>(null)
+/** Ranks and emblems this run earned. */
+const news = ref<string[]>([])
 const showWin = ref(false)
 const showRules = ref(!earlier && !settings.value.seenRules.includes(game.id))
 const boardWrap = ref<HTMLElement>()
@@ -136,6 +142,8 @@ function reset() {
   commit(game.initialState(puzzle))
 }
 
+const earnedFeats = () => journey.feats.value.filter(({ have, need }) => have >= need).map(({ key }) => key)
+
 /** Boards light up in a wave first; the chord and confetti land as it finishes. */
 function win() {
   solved.value = true
@@ -145,9 +153,28 @@ function win() {
     celebrate(finale.value?.from ?? boardWrap.value, { x: 0.5, y: 0.5 }, [...game.accent, '#ffffff', '#ff9f1c'])
     setTimeout(() => (showWin.value = true), finale.value?.hold ?? 1100)
   }, WAVE_MS)
-  const run = { ms: Math.round(stopwatch.elapsed.value), hints: hints.value, undos: undos.value, drops: drops.value }
+  const run = {
+    ms: Math.round(stopwatch.elapsed.value),
+    hints: hints.value,
+    undos: undos.value,
+    drops: drops.value,
+    ...(isDaily && late && { late }),
+  }
+  const [wasFull, earned, { level }] = [journey.isFull(day), earnedFeats(), journey.mastery(entry.id)]
   outcome.value = progress.recordWin(game.id, difficulty, run, isDaily ? day : null)
-  if (isDaily) outbox.submit(entry.id, day, { ...run, state: state.value })
+  if (isDaily) {
+    outbox.submit(entry.id, day, { ...run, state: state.value })
+    if (!wasFull && journey.isFull(day)) journey.finished.value = day
+    const mastery = journey.mastery(entry.id)
+    news.value = [
+      ...(mastery.level > level
+        ? [t('win.rankReached', { game: t(`games.${game.id}.name`), rank: t(`mastery.ranks.${mastery.rank!}`) })]
+        : []),
+      ...earnedFeats()
+        .filter((feat) => !earned.includes(feat))
+        .map((feat) => t('win.emblemEarned', { name: t(`feats.${feat}.name`) })),
+    ]
+  }
   persist()
 }
 
@@ -198,8 +225,8 @@ const winProps = computed(() => ({
   >
     <div data-shot="play-top" class="shrink-0 pb-3 sm:pb-4">
       <header class="flex items-center gap-2 py-3 sm:py-4">
-        <Button as-child variant="ghost" size="icon" :aria-label="t('play.back')">
-          <RouterLink to="/"><ChevronLeftIcon class="size-6!" /></RouterLink>
+        <Button as-child variant="ghost" size="icon" :aria-label="t(isDaily && late ? 'day.back' : 'play.back')">
+          <RouterLink :to="isDaily && late ? { name: 'day', params: { day } } : '/'"><ChevronLeftIcon class="size-6!" /></RouterLink>
         </Button>
         <div class="min-w-0 flex-1">
           <h1 class="truncate font-display text-xl leading-tight font-bold">{{ t(`games.${game.id}.name`) }}</h1>
@@ -268,7 +295,7 @@ const winProps = computed(() => ({
     </div>
 
     <div v-if="earlier" class="mt-4 flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
-      <p class="font-semibold">{{ t('play.solvedBanner', { game: t(`games.${game.id}.name`) }) }}</p>
+      <p class="font-semibold">{{ t(late ? 'play.solvedBannerPast' : 'play.solvedBanner', { game: t(`games.${game.id}.name`) }) }}</p>
       <Button variant="accent" size="sm" @click="showWin = true">{{ t('play.seeResult') }}</Button>
     </div>
 
@@ -307,6 +334,8 @@ const winProps = computed(() => ({
       :game="entry"
       :mode="mode"
       :day="day"
+      :late="late"
+      :news="news"
       :difficulty="difficulty"
       :seed="seed"
       v-bind="winProps"

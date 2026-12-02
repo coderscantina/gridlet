@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useIntervalFn, useNow } from '@vueuse/core'
 import { ClockIcon } from '@heroicons/vue/16/solid'
-import { AdjustmentsHorizontalIcon, UserCircleIcon } from '@heroicons/vue/24/outline'
+import { ArrowRightIcon } from '@heroicons/vue/20/solid'
+import { AdjustmentsHorizontalIcon, CalendarDaysIcon, UserCircleIcon } from '@heroicons/vue/24/outline'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppControls from '@/components/AppControls.vue'
@@ -11,13 +12,14 @@ import GameRow from '@/components/GameRow.vue'
 import GridletMark from '@/components/GridletMark.vue'
 import InstallButton from '@/components/InstallButton.vue'
 import RotationDialog from '@/components/RotationDialog.vue'
+import RunSegments from '@/components/RunSegments.vue'
 import StreakFlame from '@/components/StreakFlame.vue'
 import WeekStrip from '@/components/WeekStrip.vue'
 import { Button } from '@/components/ui/button'
 import { usePlayer } from '@/core/player'
 import { useProgress } from '@/core/progress'
-import { games } from '@/core/registry'
 import { useRotation } from '@/core/rotation'
+import { useRun } from '@/core/run'
 import { MAX_FREEZES } from '@/core/streak'
 import { msUntilTomorrow } from '@/lib/dates'
 import { formatTime } from '@/lib/utils'
@@ -25,6 +27,7 @@ import { formatTime } from '@/lib/utils'
 const { t, locale } = useI18n()
 const progress = useProgress()
 const { picks, others, level } = useRotation()
+const run = useRun()
 const choosing = ref(false)
 const streak = progress.overallStreak
 
@@ -54,10 +57,12 @@ const greeting = computed(() => {
   const hour = now.value.getHours()
   return t(`home.greeting.${greetings.find(([end]) => hour < end)![1]}`)
 })
-const solvedToday = computed(() => games.filter((g) => progress.dailyResult(g.id)))
-const goalMet = computed(() => solvedToday.value.length >= picks.value.length)
-/** One per daily the player aims for: the solved ones first, whichever games they are. */
-const segments = computed(() => picks.value.map((_, i) => solvedToday.value[i]?.accent))
+const solvedToday = computed(() => run.solved(progress.today))
+const next = computed(() => run.next(progress.today))
+const runLabel = computed(() => {
+  if (!next.value) return t('run.see')
+  return solvedToday.value.length ? t('run.next', { game: t(`games.${next.value.id}.name`) }) : t('run.start')
+})
 const countdown = computed(() => formatTime(msUntilTomorrow(now.value)))
 </script>
 
@@ -95,19 +100,17 @@ const countdown = computed(() => formatTime(msUntilTomorrow(now.value)))
           <p class="text-muted capitalize">{{ dateLabel }}</p>
           <h1 class="mt-1 font-display text-5xl font-bold tracking-tight sm:text-6xl">{{ greeting }}</h1>
           <div class="mt-5 flex flex-wrap items-center gap-3">
-            <div class="flex gap-1.5">
-              <span
-                v-for="(accent, i) in segments"
-                :key="i"
-                class="h-2.5 rounded-full transition-all duration-700"
-                :class="segments.length > 4 ? 'w-6' : 'w-10'"
-                :style="{ background: accent ? `linear-gradient(90deg, ${accent[0]}, ${accent[1]})` : 'var(--color-raised)' }"
-              />
-            </div>
+            <RunSegments :day="progress.today" />
             <p class="text-lg text-muted">
-              {{ goalMet ? t('home.allDone') : t('home.today', { done: solvedToday.length, total: picks.length }) }}
+              {{ !next ? t('home.allDone') : t('home.today', { done: solvedToday.length, total: picks.length }) }}
             </p>
           </div>
+          <Button as-child :variant="next ? 'accent' : 'secondary'" size="lg" class="mt-6 w-full sm:w-auto">
+            <RouterLink :to="next ? { name: 'play', params: { gameId: next.id, mode: 'daily' } } : { name: 'day' }">
+              {{ runLabel }}
+              <ArrowRightIcon />
+            </RouterLink>
+          </Button>
         </div>
 
         <div class="animate-rise rounded-2xl bg-surface/90 p-5 ring-1 ring-line [animation-delay:120ms]">
@@ -127,6 +130,12 @@ const countdown = computed(() => formatTime(msUntilTomorrow(now.value)))
             </p>
           </div>
           <WeekStrip :today="progress.today" :level="level" :covered="streak.covered" />
+          <Button as-child class="mt-4 w-full">
+            <RouterLink :to="{ name: 'progress' }">
+              <CalendarDaysIcon />
+              {{ t('progress.title') }}
+            </RouterLink>
+          </Button>
         </div>
       </section>
 

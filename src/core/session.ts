@@ -7,6 +7,7 @@ export interface DailySession<S> {
   hints: number
   undos: number
   ink?: Ink
+  savedAt?: number
 }
 
 const PREFIX = 'gridlet:session:'
@@ -23,17 +24,22 @@ export function loadSession<S>(game: string, day: string): DailySession<S> | nul
 
 export function saveSession<S>(game: string, day: string, session: DailySession<S>) {
   try {
-    localStorage.setItem(keyFor(game, day), JSON.stringify(session))
+    localStorage.setItem(keyFor(game, day), JSON.stringify({ ...session, savedAt: Date.now() }))
   } catch {
     // Storage full or blocked: the run still works, it just won't survive a reload.
   }
 }
 
-/** Drops sessions from earlier days. */
+/** How long an unfinished daily from the calendar is kept. */
+const KEEP_MS = 14 * 86_400_000
+
+/** Drops boards of other days that nobody came back to. */
 export function pruneSessions(today: string) {
   try {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith(PREFIX) && !key.endsWith(`:${today}`)) localStorage.removeItem(key)
+      if (!key.startsWith(PREFIX) || key.endsWith(`:${today}`)) continue
+      const { savedAt = 0 } = JSON.parse(localStorage.getItem(key)!) as DailySession<unknown>
+      if (Date.now() - savedAt > KEEP_MS) localStorage.removeItem(key)
     }
   } catch {
     // Nothing to prune when storage is unavailable.

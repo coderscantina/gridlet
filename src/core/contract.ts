@@ -18,6 +18,8 @@ export interface ResultInput {
   undos: number
   /** Ink spent on corrections. Missing from apps older than ink. */
   drops?: number
+  /** Solved from the calendar, after its day was over. */
+  late?: true
   state: unknown
 }
 

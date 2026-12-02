@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { inject, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { burst } from '@/core/particles'
 import { prefersCalm } from '@/lib/motion'
+import { stillEmblems } from './still'
 
 /**
  * Stage for the drawing above a result, 100 by 100. `#emblem` is the game's gradient.
@@ -13,10 +14,11 @@ const props = withDefaults(defineProps<{ impact: number; at?: { x: number; y: nu
 })
 const root = useTemplateRef('root')
 const hit = ref(false)
+const still = inject(stillEmblems, false)
 let timer = 0
 
 onMounted(() => {
-  if (prefersCalm()) return
+  if (still || prefersCalm()) return
   timer = window.setTimeout(() => {
     hit.value = true
     burst(
@@ -38,8 +40,8 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
-  <div ref="root" class="relative aspect-square" aria-hidden="true">
-    <span class="absolute -inset-1/3 animate-glow rounded-full bg-radial from-(--a)/40 to-70%" />
+  <div ref="root" class="relative aspect-square" :class="still && 'still'" aria-hidden="true">
+    <span v-if="!still" class="absolute -inset-1/3 animate-glow rounded-full bg-radial from-(--a)/40 to-70%" />
     <span
       v-if="hit"
       class="absolute size-full -translate-1/2 animate-shockwave rounded-full shadow-[inset_0_0_0_2px_var(--a)]"

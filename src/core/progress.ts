@@ -13,6 +13,8 @@ export interface DailyResult {
   /** Ink spent on corrections. Missing on results from before there was ink. */
   drops?: number
   finishedAt: number
+  /** Solved from the calendar, after its day was over. Fills the day, but doesn't count for streaks. */
+  late?: true
 }
 
 export interface GameStats {
@@ -27,9 +29,6 @@ export interface WinOutcome {
   earnedFreeze: boolean
 }
 
-/** Results from before there was ink can't tell, and don't count. */
-export const isFlawless = ({ hints, drops }: DailyResult) => !hints && drops === 0
-
 const emptyStats = (): GameStats => ({ daily: {}, trainingSolved: 0, bestMs: {} })
 
 export const useProgress = createGlobalState(() => {
@@ -39,7 +38,8 @@ export const useProgress = createGlobalState(() => {
 
   const stats = (id: string): GameStats => ({ ...emptyStats(), ...store.value[id] })
   const save = (id: string, next: GameStats) => (store.value = { ...store.value, [id]: next })
-  const streak = (id: string) => streakOf(Object.keys(stats(id).daily), today)
+  const onTime = (s: GameStats) => Object.keys(s.daily ?? {}).filter((day) => !s.daily[day]!.late)
+  const streak = (id: string) => streakOf(onTime(stats(id)), today)
 
   function recordWin(id: string, difficulty: Difficulty, run: Omit<DailyResult, 'finishedAt'>, day: string | null): WinOutcome {
     const s = stats(id)
@@ -71,13 +71,12 @@ export const useProgress = createGlobalState(() => {
     },
   })
 
-  /** Days on which at least one daily was solved, across all games. */
-  const activeDays = computed(() => {
-    const days = new Map<string, number>()
-    for (const s of Object.values(store.value)) {
-      for (const day of Object.keys(s.daily ?? {})) days.set(day, (days.get(day) ?? 0) + 1)
-    }
-    return days
+  /** Results per day, across all games. */
+  const days = computed(() => {
+    const all = new Map<string, DailyResult[]>()
+    for (const s of Object.values(store.value))
+      for (const [day, result] of Object.entries(s.daily ?? {})) all.set(day, [...(all.get(day) ?? []), result])
+    return all
   })
 
   return {
@@ -89,8 +88,8 @@ export const useProgress = createGlobalState(() => {
     restore,
     bestMs,
     clear: () => (store.value = {}),
-    activeDays,
+    days,
     /** Any daily keeps it alive, and it has freezes of its own. */
-    overallStreak: computed(() => streakOf(activeDays.value.keys(), today)),
+    overallStreak: computed(() => streakOf(Object.values(store.value).flatMap(onTime), today)),
   }
 })

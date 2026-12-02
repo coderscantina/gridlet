@@ -13,7 +13,7 @@ import { inkReserve } from '@/core/ink'
 import { readSaved } from '@/core/saved'
 import { isGameId, verifyDaily } from '@/core/verify'
 import type { GameId } from '@/core/registry'
-import { LAUNCH_DAY } from '@/lib/dates'
+import { isDayKey, LAUNCH_DAY } from '@/lib/dates'
 import { countsInk, rankKey, type Challenge, type Passkey, type Result, type Store } from './store'
 
 const HOUR = 3_600_000
@@ -69,11 +69,7 @@ const isCount = (value: unknown, max: number): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= max
 
 /** Whether there is a daily for this calendar day yet, anywhere on Earth: UTC+14 starts it first. */
-function hasStarted(day: string, now: number) {
-  const start = Date.parse(`${day}T00:00:00Z`)
-  if (Number.isNaN(start) || new Date(start).toISOString().slice(0, 10) !== day) return false
-  return day >= LAUNCH_DAY && now >= start - 14 * HOUR
-}
+const hasStarted = (day: string, now: number) => isDayKey(day) && day >= LAUNCH_DAY && now >= Date.parse(`${day}T00:00:00Z`) - 14 * HOUR
 
 /** Whether the leaderboard still takes results. UTC-12 ends a day last. */
 const isOpen = (day: string, now: number) => now < Date.parse(`${day}T00:00:00Z`) + 36 * HOUR + GRACE_MS
@@ -266,7 +262,7 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
         const { player } = await requireSession(req)
         const [results, saved] = await Promise.all([store.getResults(player.id, from), store.getSaved(player.id)])
         return json({
-          results: results.map(({ game, day, ms, hints, undos, drops, submittedAt }) => ({
+          results: results.map(({ game, day, ms, hints, undos, drops, late, submittedAt }) => ({
             game,
             day,
             ms,
@@ -274,6 +270,7 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
             undos,
             // Nobody counted ink yet, so 0 would claim a flawless run.
             ...(countsInk(day) && { drops }),
+            ...(late && { late }),
             submittedAt,
           })),
           saved,
@@ -297,7 +294,7 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
       async ({ req, params: [game = '', day = ''] }) => {
         const { player } = await requireSession(req)
         if (!isGameId(game)) throw new HttpError(404, 'not-found')
-        const { ms, hints, undos, drops, state } = await readBody(req)
+        const { ms, hints, undos, drops, late, state } = await readBody(req)
         if (!isCount(ms, 999_999_999) || ms < MIN_SOLVE_MS || !isCount(hints, 9_999) || !isCount(undos, 1e6))
           throw new HttpError(400, 'bad-request')
         if (drops !== undefined && !isCount(drops, 1e6)) throw new HttpError(400, 'bad-request')
@@ -307,7 +304,8 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
         // An app from before there was ink doesn't count corrections. It loses half the reserve.
         const spent = Math.min(drops ?? Math.round(reserve / 2), reserve)
         const result = { playerId: player.id, game, day, ms, hints, undos, drops: spent, submittedAt: now() }
-        await store.addResult(isOpen(day, now()) ? result : { ...result, unranked: true })
+        if (late === true) await store.addResult({ ...result, late, unranked: true })
+        else await store.addResult(isOpen(day, now()) ? result : { ...result, unranked: true })
         return done()
       },
     ],

@@ -6,6 +6,11 @@ export function dayKey(date = new Date()): string {
   return `${y}-${m}-${d}`
 }
 
+export const isDayKey = (key: string) => {
+  const at = Date.parse(`${key}T00:00:00Z`)
+  return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === key
+}
+
 const toUtc = (key: string) => {
   const [y, m, d] = key.split('-').map(Number)
   return Date.UTC(y!, m! - 1, d!)
@@ -24,10 +29,19 @@ export const LAUNCH_DAY = '2026-12-01'
 /** Running puzzle number, shown in share text. */
 export const puzzleNumber = (key: string) => daysBetween(LAUNCH_DAY, key) + 1
 
+/** All days of a `YYYY-MM` month. */
+export function daysOf(month: string): string[] {
+  const days: string[] = []
+  for (let day = `${month}-01`; day.startsWith(month); day = addDays(day, 1)) days.push(day)
+  return days
+}
+
+/** Monday is 0. */
+export const weekdayOf = (key: string) => (new Date(toUtc(key)).getUTCDay() + 6) % 7
+
 /** Monday-first week containing the given day. */
 export function weekOf(key: string): string[] {
-  const weekday = (new Date(toUtc(key)).getUTCDay() + 6) % 7
-  return Array.from({ length: 7 }, (_, i) => addDays(key, i - weekday))
+  return Array.from({ length: 7 }, (_, i) => addDays(key, i - weekdayOf(key)))
 }
 
 export function msUntilTomorrow(now = new Date()): number {

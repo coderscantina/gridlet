@@ -162,6 +162,14 @@ describe.each(stores)('API on the $name store', ({ open }) => {
     expect(await store.getResults('ada', day)).toHaveLength(1)
   })
 
+  it('keeps dailies solved from the calendar off the leaderboard', async () => {
+    const ada = await signUp('Ada')
+    expect((await submit(ada, { late: true })).status).toBe(204)
+    expect((await board(ada)).players).toBe(0)
+    const { results } = (await (await call('GET', 'me/progress/2026-12-01', ada)).json()) as Progress
+    expect(results).toMatchObject([{ day, late: true }])
+  })
+
   it('hands out each challenge once and only while it is fresh', async () => {
     await store.putChallenge('one', { kind: 'login' }, now + 60_000)
     await store.putChallenge('old', { kind: 'login' }, now - 1_000)

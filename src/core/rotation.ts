@@ -28,10 +28,14 @@ export const useRotation = createGlobalState(() => {
     { immediate: true },
   )
 
+  /** How many dailies fill a day. */
+  const goal = (day: string) => (day === progress.today ? picks.value.length : (goals.value[day] ?? GOAL_BEFORE_PICKS))
+
   return {
     picked,
     pickedAt,
     goals,
+    goal,
     picks,
     others,
     isPicked,
@@ -43,9 +47,6 @@ export const useRotation = createGlobalState(() => {
       pickedAt.value = Date.now()
     },
     /** 0..1: how much of the day's goal was met. Any daily counts, also one that isn't in the rotation. */
-    level(day: string) {
-      const goal = day === progress.today ? picks.value.length : (goals.value[day] ?? GOAL_BEFORE_PICKS)
-      return Math.min(1, (progress.activeDays.value.get(day) ?? 0) / goal)
-    },
+    level: (day: string) => Math.min(1, (progress.days.value.get(day)?.length ?? 0) / goal(day)),
   }
 })

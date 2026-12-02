@@ -26,8 +26,11 @@ Stuck? Hints show the next correct step. In Fuse and Glide a hint first steps ba
 
 - **Daily puzzles** are seeded from `game:YYYY-MM-DD`, so everyone gets the same board on the same day. Difficulty ramps through the week: easy Monday, medium Tuesday to Thursday, hard Friday to Sunday.
 - **Practice** uses a random seed that lives in the URL, so sharing the link challenges a friend to the same puzzle.
-- **Your daily games**: choose which games you want to solve every day. They set the day's goal and come first on the home page, the others stay playable. One daily, from any game, keeps the day streak.
+- **The daily run**: choose which games you want to solve every day, and play them one after the other. They set the day's goal, the others stay playable. The last one completes the day and its picture. One daily, from any game, keeps the day streak.
 - **Streaks** grow with every solved daily. There is one for the day, kept alive by any daily, and one per game. Each starts with a freeze that covers a missed day and earns another every seven days, up to two.
+- **Past dailies** can be played from the calendar, back to the first one. They fill their day and count for mastery and emblems, but not for streaks and leaderboards. So a generator must keep making the same puzzles for days that have passed.
+- **Mastery and emblems** are worked out from the solved dailies, like the streaks. See `src/core/journey.ts`.
+- **Sound** is synthesized, there are no audio files. `src/core/audio.ts` has an instrument for every game, a new game needs one too.
 - **Leaderboards** rank each daily by the least ink spent on hints and corrections, then time. The server rebuilds the day's puzzle and checks the finished board, so an unsolved board can't get in. It can't check the clock, which runs on the player's device.
 - **Offline results** wait on the device and are sent later. A daily's leaderboard stays open for two days after the day has ended everywhere. Later results still count for your streak.
 - **What is stored**: the server keeps the nickname, the public half of the passkey, the daily results, best times and your choice of games. Sign in on another device and your streaks are there, since they are worked out from the results. Deleting the account deletes all of it. Unfinished boards stay on the device.

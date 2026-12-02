@@ -2,7 +2,8 @@
 import { CheckBadgeIcon, CheckCircleIcon } from '@heroicons/vue/20/solid'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { isFlawless, type DailyResult } from '@/core/progress'
+import { isFlawless } from '@/core/journey'
+import type { DailyResult } from '@/core/progress'
 import { formatTime } from '@/lib/utils'
 
 /** How today's daily went. Scales with the font size, and takes the game's colour from `--a`. */

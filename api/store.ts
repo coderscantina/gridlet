@@ -23,7 +23,9 @@ export interface Result {
   /** Ink spent on corrections, at most the reserve. Missing on results from before there was ink. */
   drops?: number
   submittedAt: number
-  /** Arrived after the day's leaderboard had closed. Counts for the player, but isn't ranked. */
+  /** Solved from the calendar, after its day was over. */
+  late?: true
+  /** Late, or arrived after the day's leaderboard had closed. Counts for the player, but isn't ranked. */
   unranked?: true
 }
 

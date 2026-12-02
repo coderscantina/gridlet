@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useClipboard, useTransition } from '@vueuse/core'
-import { LightBulbIcon, PaintBrushIcon, PencilIcon, TrophyIcon } from '@heroicons/vue/16/solid'
+import { LightBulbIcon, PaintBrushIcon, PencilIcon, StarIcon, TrophyIcon } from '@heroicons/vue/16/solid'
 import { ArrowRightIcon, CheckIcon, ShareIcon } from '@heroicons/vue/20/solid'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { burst } from '@/core/particles'
 import { useProgress } from '@/core/progress'
 import type { Game } from '@/core/registry'
-import { useRotation } from '@/core/rotation'
+import { useRun } from '@/core/run'
 import type { Difficulty, Mode } from '@/core/types'
 import { puzzleNumber } from '@/lib/dates'
 import { prefersCalm } from '@/lib/motion'
@@ -24,6 +24,10 @@ const props = defineProps<{
   game: Game
   mode: Mode
   day: string
+  /** Played after its day was over. */
+  late: boolean
+  /** Ranks and emblems this run earned. */
+  news: string[]
   difficulty: Difficulty
   seed: number
   ms: number
@@ -40,7 +44,7 @@ const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
 const progress = useProgress()
-const { picks } = useRotation()
+const run = useRun()
 const { copy, copied } = useClipboard({ legacy: true })
 
 const praise = nextPraise()
@@ -86,7 +90,8 @@ const shownStreak = useTransition(
   { duration: 900, delay: 300 },
 )
 
-const upNext = computed(() => picks.value.filter((g) => g.id !== props.game.id && !progress.dailyResult(g.id)))
+const next = computed(() => run.next(props.day))
+const dayParam = computed(() => (props.late ? props.day : undefined))
 
 /** What kept the run from being flawless. */
 const flaws = computed(() => [
@@ -164,9 +169,17 @@ async function share() {
           >
             <SnowflakeMark class="size-4" />{{ t('win.freezeEarned') }}
           </span>
+          <span
+            v-for="(item, i) in news"
+            :key="item"
+            class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-linear-to-br from-(--a) to-(--b) px-3 py-1.5 text-ink"
+            :style="{ animationDelay: `${450 + i * 100}ms` }"
+          >
+            <StarIcon class="size-4" />{{ item }}
+          </span>
         </div>
 
-        <div v-if="mode === 'daily'" class="mt-6 animate-rise rounded-2xl bg-ink/60 p-4 ring-1 ring-line [animation-delay:300ms]">
+        <div v-if="mode === 'daily' && !late" class="mt-6 animate-rise rounded-2xl bg-ink/60 p-4 ring-1 ring-line [animation-delay:300ms]">
           <div class="flex items-center justify-center gap-3">
             <StreakFlame :count="streak" embers class="h-16 w-12" />
             <p class="font-display text-4xl font-extrabold tabular-nums">{{ Math.round(shownStreak) }}</p>
@@ -175,7 +188,7 @@ async function share() {
           <WeekStrip class="mt-4" :today="day" :level="(key) => (progress.dailyResult(game.id, key) ? 1 : 0)" />
         </div>
 
-        <LeaderboardPanel v-if="mode === 'daily'" class="mt-3 animate-rise [animation-delay:380ms]" :game="game.id" :day="day" />
+        <LeaderboardPanel v-if="mode === 'daily' && !late" class="mt-3 animate-rise [animation-delay:380ms]" :game="game.id" :day="day" />
 
         <Button variant="secondary" class="mt-5 w-full" @click="share">
           <CheckIcon v-if="copied" />
@@ -183,38 +196,33 @@ async function share() {
           {{ copied ? t('win.copied') : t('win.share') }}
         </Button>
 
-        <template v-if="mode === 'train'">
-          <Button variant="accent" size="lg" class="mt-3 w-full" @click="emit('next')">
+        <Button v-if="mode === 'daily'" as-child variant="ghost" class="mt-2 w-full">
+          <RouterLink :to="{ name: 'play', params: { gameId: game.id, mode: 'train' } }">{{ t('win.keepTraining') }}</RouterLink>
+        </Button>
+
+        <div class="sticky -bottom-6 -mx-6 mt-2 -mb-6 bg-linear-to-t from-surface from-75% to-transparent px-6 pt-6 pb-6">
+          <Button v-if="mode === 'train'" variant="accent" size="lg" class="w-full" @click="emit('next')">
             {{ t('win.nextPuzzle') }}
             <ArrowRightIcon />
           </Button>
-        </template>
-        <template v-else>
-          <div v-if="upNext.length" class="mt-5 text-left">
-            <p class="mb-2 text-sm font-semibold text-fg/85">{{ t('win.upNext') }}</p>
-            <div class="grid gap-2">
-              <RouterLink
-                v-for="g in upNext"
-                :key="g.id"
-                :to="{ name: 'play', params: { gameId: g.id, mode: 'daily' } }"
-                class="group flex items-center gap-3 rounded-2xl bg-raised p-3 ring-1 ring-line transition hover:ring-fg/40 focus-visible:ring-2 focus-visible:ring-fg/60 focus-visible:outline-none"
-                :style="{ '--a': g.accent[0], '--b': g.accent[1] }"
-              >
-                <span class="grid size-10 place-items-center rounded-xl bg-linear-to-br from-(--a) to-(--b) text-ink">
-                  <component :is="g.icon" class="size-5" />
-                </span>
-                <span class="flex-1">
-                  <span class="block font-display font-bold">{{ t(`games.${g.id}.name`) }}</span>
-                  <span class="block text-xs text-muted">{{ t(`games.${g.id}.tagline`) }}</span>
-                </span>
-                <ArrowRightIcon class="size-5 text-muted transition group-hover:translate-x-1 group-hover:text-fg" />
-              </RouterLink>
-            </div>
-          </div>
-          <Button as-child variant="ghost" class="mt-3 w-full">
-            <RouterLink :to="{ name: 'play', params: { gameId: game.id, mode: 'train' } }">{{ t('win.keepTraining') }}</RouterLink>
+          <Button
+            v-else
+            as-child
+            variant="accent"
+            size="lg"
+            class="w-full"
+            :style="next && { '--a': next.accent[0], '--b': next.accent[1] }"
+          >
+            <RouterLink v-if="next" :to="{ name: 'play', params: { gameId: next.id, mode: 'daily', day: dayParam } }">
+              {{ t('run.next', { game: t(`games.${next.id}.name`) }) }}
+              <ArrowRightIcon />
+            </RouterLink>
+            <RouterLink v-else :to="{ name: 'day', params: { day: dayParam } }">
+              {{ t(run.finished.value === day ? 'run.finish' : 'run.see') }}
+              <ArrowRightIcon />
+            </RouterLink>
           </Button>
-        </template>
+        </div>
       </div>
     </DialogContent>
   </Dialog>
