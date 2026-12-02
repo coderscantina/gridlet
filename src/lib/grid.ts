@@ -19,6 +19,22 @@ export function neighbors({ rows, cols }: GridSize, cell: number): number[] {
   return out
 }
 
+export const directions = ['up', 'down', 'left', 'right'] as const
+export type Direction = (typeof directions)[number]
+
+/** Rows and columns one step in each direction covers. */
+export const step: Record<Direction, readonly [dr: number, dc: number]> = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] }
+
+/** The cell next to `cell` in a direction on a square grid, or null at the edge. */
+export function neighbor(size: number, cell: number, dir: Direction): number | null {
+  const [dr, dc] = step[dir]
+  const r = rowOf(cell, size) + dr
+  const c = colOf(cell, size) + dc
+  return r >= 0 && r < size && c >= 0 && c < size ? r * size + c : null
+}
+
+export const arrowKeys: Partial<Record<string, Direction>> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
+
 export function isAdjacent(cols: number, a: number, b: number): boolean {
   const dr = Math.abs(rowOf(a, cols) - rowOf(b, cols))
   const dc = Math.abs(colOf(a, cols) - colOf(b, cols))

@@ -5,8 +5,8 @@ import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
 import { pointOnGrid } from '@/core/gridPointer'
 import type { BoardEmits, BoardProps } from '@/core/types'
-import { colOf, rowOf } from '@/lib/grid'
-import { directions, isMultiplier, isTile, replay, solve, target, type Direction } from './rules'
+import { arrowKeys, colOf, directions, neighbor, rowOf, step, type Direction } from '@/lib/grid'
+import { isMultiplier, isTile, replay, solve, target } from './rules'
 import type { FusePuzzle } from './generator'
 import type { FuseState } from '.'
 
@@ -49,15 +49,13 @@ const exponent = (value: number) => Math.round(Math.log2(value))
 /** Each doubling turns the hue a step, so equal values match at a glance. */
 const colorOf = (value: number) => `oklch(0.8 0.13 ${(215 + exponent(value) * 31) % 360})`
 
-const unit: Record<Direction, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
-
 function place(cell: number) {
   let x = colOf(cell, size.value)
   let y = rowOf(cell, size.value)
   const d = drag.value
   if (d?.cell === cell && d.dir) {
-    x += unit[d.dir][0] * d.offset
-    y += unit[d.dir][1] * d.offset
+    x += step[d.dir][1] * d.offset
+    y += step[d.dir][0] * d.offset
   }
   return {
     left: `${(x / size.value) * 100}%`,
@@ -154,18 +152,13 @@ function onPointerCancel() {
   drag.value = null
 }
 
-const keys: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
-
 function onKey(e: KeyboardEvent) {
   if (props.solved) return
-  const dir = keys[e.key]
+  const dir = arrowKeys[e.key]
   if (dir) {
     e.preventDefault()
     if (selected.value === null) {
-      const [dc, dr] = unit[dir]
-      const r = rowOf(cursor.value, size.value) + dr
-      const c = colOf(cursor.value, size.value) + dc
-      if (r >= 0 && c >= 0 && r < size.value && c < size.value) cursor.value = r * size.value + c
+      cursor.value = neighbor(size.value, cursor.value, dir) ?? cursor.value
       return
     }
     const to = target(size.value, board.value.cells, selected.value, dir)

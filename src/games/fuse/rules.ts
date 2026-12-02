@@ -1,3 +1,5 @@
+import { directions, neighbor, type Direction } from '@/lib/grid'
+
 /**
  * Cell encoding: 0 is empty, a positive number is a tile of that value,
  * a negative number is a multiplier (-2 is ×2). Plain numbers keep boards cheap to copy and hash.
@@ -9,21 +11,8 @@ export interface Move {
   to: number
 }
 
-export const directions = ['up', 'down', 'left', 'right'] as const
-export type Direction = (typeof directions)[number]
-
 export const isTile = (v: number) => v > 0
 export const isMultiplier = (v: number) => v < 0
-
-const step: Record<Direction, [number, number]> = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] }
-
-/** The cell next to `cell` in a direction, or null at the edge. */
-export function neighbor(size: number, cell: number, dir: Direction): number | null {
-  const [dr, dc] = step[dir]
-  const r = Math.floor(cell / size) + dr
-  const c = (cell % size) + dc
-  return r >= 0 && r < size && c >= 0 && c < size ? r * size + c : null
-}
 
 /** Where a tile goes in a direction: its neighbour, if that is an equal tile or a multiplier. */
 export function target(size: number, cells: Cells, from: number, dir: Direction): number | null {

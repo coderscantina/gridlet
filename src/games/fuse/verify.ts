@@ -1,5 +1,6 @@
+import { directions } from '@/lib/grid'
 import type { FusePuzzle } from './generator'
-import { countPieces, directions, fused, isTile, target, type Move } from './rules'
+import { countPieces, fused, isTile, target, type Move } from './rules'
 
 /** Legal moves only, down to a single tile. */
 export function verifyFuse(puzzle: FusePuzzle, state: { moves?: unknown }): boolean {

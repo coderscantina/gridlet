@@ -1,6 +1,7 @@
 import type { Difficulty } from '@/core/types'
+import { directions, neighbor } from '@/lib/grid'
 import { mulberry32, shuffle, type Rng } from '@/lib/random'
-import { directions, legalMoves, neighbor, type Move } from './rules'
+import { legalMoves, type Move } from './rules'
 
 export interface FusePuzzle {
   size: number
