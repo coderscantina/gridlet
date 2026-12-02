@@ -1,7 +1,7 @@
 export default {
   app: {
     name: 'Gridlet',
-    tagline: 'Four small puzzles. A fresh set every morning, and endless practice in between.',
+    tagline: 'Small logic puzzles. A fresh set every morning, and endless practice in between.',
   },
   common: {
     close: 'Close',
@@ -185,6 +185,42 @@ export default {
       },
       board: 'Fuse board. Arrow keys move the cursor, Enter picks a tile, then an arrow key pushes it.',
       stuck: "This board can't be fused into one tile anymore. Undo, or take a hint to step back.",
+    },
+    glide: {
+      name: 'Glide',
+      tagline: 'Slide until something stops you.',
+      rules: {
+        a: 'Swipe anywhere on the board. The puck slides until it hits a wall or the edge.',
+        b: 'It collects every star it passes. Hold a swipe to see where it would stop.',
+        c: 'Collect all stars before you run out of moves.',
+        d: 'Undo is free, but making those moves again uses up ink, and without ink you finish in chalk. Flawless means no corrections and no hints.',
+      },
+      board: 'Glide board. Arrow keys slide the puck.',
+      left: '{n} moves left | {n} move left | {n} moves left',
+      out: 'Out of moves. Undo, or take a hint to step back.',
+      trapped: "The last stars can't be reached from here. Undo, or take a hint to step back.",
+    },
+    perch: {
+      name: 'Perch',
+      tagline: 'Every bird needs some space.',
+      rules: {
+        a: 'Tap a cell to place a bird. Each row, each column and each coloured area gets exactly one.',
+        b: 'Birds never touch, not even diagonally. Dots show the cells your birds already rule out.',
+        c: 'Drag across cells to cross them out yourself, or hold a single one. Every board can be solved without guessing.',
+        d: 'A second try in the same area uses up ink, and without ink you finish in chalk. Crosses are free. Flawless means no corrections and no hints.',
+      },
+      board: 'Perch board. Arrow keys move the cursor, Enter places or removes a bird, X crosses a cell out.',
+    },
+    pack: {
+      name: 'Pack',
+      tagline: 'Everything has its place.',
+      rules: {
+        a: 'Drag the pieces from the tray onto the board. The outline shows where a piece will land.',
+        b: "Pieces don't turn and don't overlap.",
+        c: 'Fill the whole board. Tap a piece to send it back to the tray.',
+        d: 'Covering ground you had already covered uses up ink, and without ink you finish in chalk. Flawless means no corrections and no hints.',
+      },
+      board: 'Pack board. Drag pieces from the tray below onto the board.',
     },
   },
 }

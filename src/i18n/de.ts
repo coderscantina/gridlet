@@ -3,7 +3,7 @@ import type en from './en'
 export default {
   app: {
     name: 'Gridlet',
-    tagline: 'Vier kleine Rätsel. Jeden Morgen ein frisches Set, dazwischen endlos Training.',
+    tagline: 'Kleine Logikrätsel. Jeden Morgen ein frisches Set, dazwischen endlos Training.',
   },
   common: {
     close: 'Schließen',
@@ -188,6 +188,42 @@ export default {
       },
       board: 'Fuse-Spielfeld. Pfeiltasten bewegen den Cursor, Enter wählt eine Kachel, dann schiebt eine Pfeiltaste sie weiter.',
       stuck: 'Dieses Feld lässt sich nicht mehr zu einer Kachel verschmelzen. Mach einen Zug rückgängig oder nimm einen Tipp, der zurückgeht.',
+    },
+    glide: {
+      name: 'Glide',
+      tagline: 'Gleite, bis dich etwas stoppt.',
+      rules: {
+        a: 'Wische irgendwo auf dem Feld. Der Puck gleitet, bis er an eine Mauer oder den Rand stößt.',
+        b: 'Er sammelt jeden Stern ein, an dem er vorbeikommt. Halte den Finger nach dem Wischen, um zu sehen, wo er stoppen würde.',
+        c: 'Sammle alle Sterne, bevor dir die Züge ausgehen.',
+        d: 'Zurück ist gratis, aber die Züge noch mal zu machen kostet Tinte, und ohne Tinte machst du mit Kreide weiter. Makellos heißt: keine Korrekturen und keine Tipps.',
+      },
+      board: 'Glide-Spielfeld. Die Pfeiltasten lassen den Puck gleiten.',
+      left: 'noch {n} Züge | noch {n} Zug | noch {n} Züge',
+      out: 'Keine Züge mehr. Mach einen rückgängig oder nimm einen Tipp, der zurückgeht.',
+      trapped: 'Von hier sind die letzten Sterne nicht zu erreichen. Mach einen Zug rückgängig oder nimm einen Tipp, der zurückgeht.',
+    },
+    perch: {
+      name: 'Perch',
+      tagline: 'Jeder Vogel braucht etwas Platz.',
+      rules: {
+        a: 'Tippe auf ein Feld, um einen Vogel zu setzen. In jede Zeile, jede Spalte und jede farbige Fläche gehört genau einer.',
+        b: 'Vögel berühren sich nie, auch nicht diagonal. Punkte zeigen Felder, die deine Vögel schon ausschließen.',
+        c: 'Zieh über Felder, um sie selbst anzukreuzen, oder halte ein einzelnes gedrückt. Jedes Rätsel ist ohne Raten lösbar.',
+        d: 'Ein zweiter Versuch in derselben Fläche kostet Tinte, und ohne Tinte machst du mit Kreide weiter. Kreuze sind gratis. Makellos heißt: keine Korrekturen und keine Tipps.',
+      },
+      board: 'Perch-Spielfeld. Pfeiltasten bewegen den Cursor, Enter setzt oder entfernt einen Vogel, X kreuzt ein Feld an.',
+    },
+    pack: {
+      name: 'Pack',
+      tagline: 'Alles hat seinen Platz.',
+      rules: {
+        a: 'Zieh die Teile aus der Ablage aufs Feld. Der Umriss zeigt, wo ein Teil landet.',
+        b: 'Teile lassen sich nicht drehen und überlappen nie.',
+        c: 'Fülle das ganze Feld. Tippe auf ein Teil, um es zurück in die Ablage zu legen.',
+        d: 'Schon belegte Felder noch mal zu belegen kostet Tinte, und ohne Tinte machst du mit Kreide weiter. Makellos heißt: keine Korrekturen und keine Tipps.',
+      },
+      board: 'Pack-Spielfeld. Zieh Teile aus der Ablage darunter aufs Feld.',
     },
   },
 } satisfies typeof en

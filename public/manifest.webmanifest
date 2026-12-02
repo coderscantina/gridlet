@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Gridlet",
   "short_name": "Gridlet",
-  "description": "Four small daily logic puzzles, with endless practice in between.",
+  "description": "Small daily logic puzzles, with endless practice in between.",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",

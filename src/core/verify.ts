@@ -1,5 +1,11 @@
 import { generateFuse } from '@/games/fuse/generator'
 import { verifyFuse } from '@/games/fuse/verify'
+import { generateGlide } from '@/games/glide/generator'
+import { verifyGlide } from '@/games/glide/verify'
+import { generatePack } from '@/games/pack/generator'
+import { verifyPack } from '@/games/pack/verify'
+import { generatePerch } from '@/games/perch/generator'
+import { verifyPerch } from '@/games/perch/verify'
 import { generatePlots } from '@/games/plots/generator'
 import { verifyPlots } from '@/games/plots/verify'
 import { generateTrail } from '@/games/trail/generator'
@@ -24,6 +30,9 @@ const checks = {
   plots: check(generatePlots, verifyPlots),
   weave: check(generateWeave, verifyWeave),
   fuse: check(generateFuse, verifyFuse),
+  glide: check(generateGlide, verifyGlide),
+  perch: check(generatePerch, verifyPerch),
+  pack: check(generatePack, verifyPack),
 } satisfies Record<GameId, unknown>
 
 export const isGameId = (id: string): id is GameId => Object.hasOwn(checks, id)

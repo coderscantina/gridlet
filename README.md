@@ -1,6 +1,6 @@
 # Gridlet
 
-Four small logic puzzles. A fresh set every morning, endless practice in between.
+Seven small logic puzzles. A fresh set every morning, endless practice in between.
 
 **Play: [gridlet.coderscantina.com](https://gridlet.coderscantina.com)**
 
@@ -16,8 +16,11 @@ Built for the phone first. Install it (the Install button on Android, Share → 
 | **Plots** | Split the grid into rectangles. Each holds one number, and that number is its area. Some clues fix the shape. Exactly one solution. |
 | **Weave** | Words snake through a letter board of changing shape, and every letter belongs to exactly one of them. The clue only hints at what links them, a key word says it. 100 themes, and a daily theme returns only after all the others. |
 | **Fuse** | A full board of numbers and ×2/×4 multipliers. Push a tile one step onto an equal neighbour to add them, or onto a multiplier to scale it, until one tile is left. One careless move can strand a number, and the board tells you the moment that happens. |
+| **Glide** | Swipe, and the puck slides until something stops it. Collect every star before you run out of moves. Holding a swipe shows where it would end. |
+| **Perch** | One bird per row, column and coloured area, and none may touch. Exactly one solution, and you never have to guess. |
+| **Pack** | Drag the pieces from the tray until they fill the board. They don't turn, and they fit in exactly one way. |
 
-Stuck? Hints show the next correct step. In Fuse a hint first steps back over moves that led nowhere.
+Stuck? Hints show the next correct step. In Fuse and Glide a hint first steps back over moves that led nowhere.
 
 ## How it works
 
@@ -27,7 +30,7 @@ Stuck? Hints show the next correct step. In Fuse a hint first steps back over mo
 - **Leaderboards** rank each daily by fewest hints, then time. The server rebuilds the day's puzzle and checks the finished board, so an unsolved board can't get in. It can't check the clock, which runs on the player's device.
 - **Offline results** wait on the device and are sent later. A daily stays open for two days after it has ended everywhere.
 - **What is stored**: the server keeps the nickname, the public half of the passkey and the daily results. Deleting the account deletes all of it. Streaks and practice stay on the device.
-- **Generators** are deterministic and checked by tests: Trail and Plots by a solver that proves a unique solution, Fuse by building each board backwards from a single tile so a solution always exists.
+- **Generators** are deterministic and checked by tests: Trail and Plots by a solver that proves a unique solution, Fuse by building each board backwards from a single tile so a solution always exists. Glide finds the shortest solution and adds a few spare moves, Perch solves every board by deduction alone, and Pack tries all ways to fit the pieces.
 
 ## Development
 

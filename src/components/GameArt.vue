@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { GameId } from '@/core/registry'
+import { outline } from '@/lib/outline'
+import BirdMark from './BirdMark.vue'
 
 /** A small, static drawing of each puzzle, so a game reads at a glance without an icon tile. */
 defineProps<{ game: GameId }>()
@@ -31,6 +33,29 @@ const fuse = [4, 8, 16, 32, 64, 2, 2, 0, 8, 128, 16, 4, 8, 16, 64, 8, 32, 4, 2, 
   n,
   hot: i === 5 || i === 6,
 }))
+/** The puck has slid right and picked up a star on the way. */
+const glideWalls = [3, 6, 14, 20]
+const star = Array.from({ length: 10 }, (_, i) => {
+  const r = i % 2 ? 0.16 : 0.36
+  return `${2.5 + r * Math.sin((i * Math.PI) / 5)},${4.52 - r * Math.cos((i * Math.PI) / 5)}`
+}).join(' ')
+const areasOf = (map: string, inset: number) =>
+  [...new Set(map)].map((id) =>
+    outline(
+      cells.flatMap((_, i) => (map[i] === id ? [[Math.floor(i / 5), i % 5] as const] : [])),
+      inset,
+      0.2,
+    ),
+  )
+const perchAreas = areasOf('aaabbcabbbccdbecdddeccdee', 0.05)
+const birds = [
+  { x: 1, y: 0 },
+  { x: 3, y: 1 },
+  { x: 0, y: 2 },
+  { x: 2, y: 3 },
+  { x: 4, y: 4 },
+]
+const packPieces = areasOf('aaabbcadbbcdddbcceeecceee', 0.05)
 </script>
 
 <template>
@@ -133,6 +158,51 @@ const fuse = [4, 8, 16, 32, 64, 2, 2, 0, 8, 128, 16, 4, 8, 16, 64, 8, 32, 4, 2, 
           </text>
         </template>
       </g>
+    </template>
+
+    <template v-else-if="game === 'glide'">
+      <rect
+        v-for="(c, i) in cells"
+        :key="i"
+        :x="c.x - 0.44"
+        :y="c.y - 0.44"
+        width="0.88"
+        height="0.88"
+        rx="0.16"
+        :fill="glideWalls.includes(i) ? 'var(--color-muted)' : 'var(--color-raised)'"
+      />
+      <line x1="0.5" y1="2.5" x2="3.5" y2="2.5" stroke="var(--a)" stroke-opacity="0.35" stroke-width="0.5" stroke-linecap="round" />
+      <circle cx="3.5" cy="2.5" r="0.4" fill="var(--a)" />
+      <circle cx="3.5" cy="2.5" r="0.2" fill="none" stroke="var(--color-ink)" stroke-opacity="0.45" stroke-width="0.07" />
+      <polygon :points="star" fill="#facc15" />
+    </template>
+
+    <template v-else-if="game === 'perch'">
+      <path
+        v-for="(d, i) in perchAreas"
+        :key="i"
+        :d="d"
+        :fill="['var(--a)', 'var(--color-fg)', 'var(--b)', 'var(--color-muted)', 'var(--color-raised)'][i]"
+        :fill-opacity="[0.4, 0.14, 0.35, 0.4, 1][i]"
+      />
+      <BirdMark
+        v-for="bird in birds"
+        :key="bird.x"
+        :x="bird.x + 0.02"
+        :y="bird.y + 0.02"
+        width="0.96"
+        height="0.96"
+        style="color: var(--a)"
+      />
+    </template>
+
+    <template v-else-if="game === 'pack'">
+      <path
+        v-for="(d, i) in packPieces"
+        :key="i"
+        :d="d"
+        :fill="['var(--a)', 'var(--color-raised)', 'var(--color-raised)', 'var(--b)', 'var(--color-raised)'][i]"
+      />
     </template>
 
     <template v-else>

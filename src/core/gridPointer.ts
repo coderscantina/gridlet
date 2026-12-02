@@ -91,6 +91,10 @@ export const samples = (e: PointerEvent): PointerEvent[] => {
 /** Mix two CSS colors; t in 0..1. */
 export const mix = (a: string, b: string, t: number) => `color-mix(in oklch, ${a} ${Math.round((1 - t) * 100)}%, ${b})`
 
+/** Blends a colour into a neutral one. Unlike `mix`, Safari doesn't drift towards the neutral's hue on the way. */
+export const shade = (color: string, neutral: string, t: number) =>
+  `color-mix(in oklab, ${color} ${Math.round((1 - t) * 100)}%, ${neutral})`
+
 export const palette = [
   '#fb923c',
   '#22d3ee',
