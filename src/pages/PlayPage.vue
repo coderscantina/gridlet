@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onKeyStroke, useEventListener } from '@vueuse/core'
-import { ChevronLeft, CircleHelp, Lightbulb, RotateCcw, Shuffle, Undo2 } from 'lucide-vue-next'
+import { ArrowPathIcon, ArrowUturnLeftIcon, ArrowsRightLeftIcon, LightBulbIcon } from '@heroicons/vue/20/solid'
+import { ChevronLeftIcon, QuestionMarkCircleIcon } from '@heroicons/vue/24/outline'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -14,7 +15,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { celebrate } from '@/core/confetti'
 import { dailyDifficulty, dailySeed } from '@/core/daily'
 import { feedback, WAVE_MS } from '@/core/feedback'
-import { draw, dropsOf, freshInk, reserveOf, type Ink } from '@/core/ink'
+import { draw, drawHint, dropsOf, freshInk, goBack, inkReserve, spill, type Ink } from '@/core/ink'
 import { useOutbox } from '@/core/outbox'
 import { useProgress, type WinOutcome } from '@/core/progress'
 import { findGame } from '@/core/registry'
@@ -49,10 +50,11 @@ const state = shallowRef(session?.state ?? game.initialState(puzzle))
 const solved = ref(Boolean(earlier))
 const hints = ref(earlier?.hints ?? session?.hints ?? 0)
 const undos = ref(earlier?.undos ?? session?.undos ?? 0)
-const reserve = game.ink ? reserveOf(game.ink.cells(puzzle)) : 0
-const ink = shallowRef<Ink>(session?.ink ?? freshInk(game.ink?.drawn(state.value)))
+const reserve = inkReserve[difficulty]
+const strokes = (s: unknown) => game.strokes(puzzle, s)
+const ink = shallowRef<Ink>(session?.ink ?? freshInk(strokes(state.value)))
 const drops = computed(() => earlier?.drops ?? dropsOf(ink.value))
-const dry = computed(() => reserve > 0 && drops.value >= reserve)
+const dry = computed(() => drops.value >= reserve)
 const history = shallowRef<unknown[]>([])
 const stopwatch = useStopwatch(earlier?.ms ?? session?.ms ?? 0)
 if (earlier) stopwatch.stop()
@@ -73,7 +75,7 @@ function persist() {
     ms: stopwatch.elapsed.value,
     hints: hints.value,
     undos: undos.value,
-    ink: game.ink && ink.value,
+    ink: ink.value,
   })
 }
 
@@ -85,7 +87,7 @@ function commit(next: unknown) {
 
 /** A change the player made on the board. Undo, hints and clearing go straight to `commit`, they cost no ink. */
 function play(next: unknown) {
-  if (game.ink) ink.value = draw(ink.value, game.ink.drawn(state.value), game.ink.drawn(next))
+  ink.value = draw(ink.value, strokes(state.value), strokes(next))
   commit(next)
 }
 
@@ -100,7 +102,7 @@ function undo() {
   history.value = history.value.slice(0, -1)
   undos.value++
   feedback.back()
-  ink.value = { ...ink.value, back: true }
+  ink.value = goBack(ink.value)
   commit(previous)
 }
 
@@ -111,7 +113,7 @@ function hint() {
   checkpoint()
   hints.value++
   feedback.hint()
-  if (game.ink) ink.value = { ...ink.value, drawn: [...new Set([...ink.value.drawn, ...game.ink.drawn(next)])] }
+  ink.value = drawHint(ink.value, strokes(next))
   commit(next)
 }
 
@@ -119,7 +121,7 @@ function reset() {
   if (solved.value) return
   checkpoint()
   feedback.back()
-  ink.value = { ...ink.value, back: true }
+  ink.value = goBack(ink.value)
   commit(game.initialState(puzzle))
 }
 
@@ -132,7 +134,7 @@ function win() {
     const box = boardWrap.value?.getBoundingClientRect()
     celebrate([...game.accent, '#ffffff', '#ff9f1c'], box && { x: box.left + box.width / 2, y: box.top + box.height / 2 })
   }, WAVE_MS)
-  const run = { ms: Math.round(stopwatch.elapsed.value), hints: hints.value, undos: undos.value, drops: game.ink && drops.value }
+  const run = { ms: Math.round(stopwatch.elapsed.value), hints: hints.value, undos: undos.value, drops: drops.value }
   outcome.value = progress.recordWin(game.id, { seed, difficulty, ...run }, isDaily ? day : null)
   if (isDaily) outbox.submit(entry.id, day, { ...run, state: state.value })
   persist()
@@ -182,7 +184,7 @@ const winProps = computed(() => ({
     <div data-shot="play-top" class="shrink-0 pb-3 sm:pb-4">
       <header class="flex items-center gap-2 py-3 sm:py-4">
         <Button as-child variant="ghost" size="icon" :aria-label="t('play.back')">
-          <RouterLink to="/"><ChevronLeft class="size-6!" /></RouterLink>
+          <RouterLink to="/"><ChevronLeftIcon class="size-6!" /></RouterLink>
         </Button>
         <div class="min-w-0 flex-1">
           <h1 class="truncate font-display text-xl leading-tight font-bold">{{ t(`games.${game.id}.name`) }}</h1>
@@ -194,7 +196,7 @@ const winProps = computed(() => ({
           {{ formatTime(stopwatch.elapsed.value) }}
         </span>
         <Button variant="ghost" size="icon" :aria-label="t('play.howToPlay')" @click="showRules = true">
-          <CircleHelp />
+          <QuestionMarkCircleIcon />
         </Button>
         <AppControls class="hidden sm:flex" />
       </header>
@@ -204,7 +206,7 @@ const winProps = computed(() => ({
           <ToggleGroupItem v-for="level in difficulties" :key="level" :value="level">{{ t(`difficulty.${level}`) }}</ToggleGroupItem>
         </ToggleGroup>
         <Button variant="ghost" size="sm" @click="newPuzzle()">
-          <Shuffle />
+          <ArrowsRightLeftIcon />
           <span class="hidden sm:inline">{{ t('play.newPuzzle') }}</span>
         </Button>
       </div>
@@ -219,7 +221,7 @@ const winProps = computed(() => ({
       >
         <div class="h-full rounded-full bg-(--a) transition-[width] duration-300 ease-out" :style="{ width: `${fraction * 100}%` }" />
       </div>
-      <InkGauge v-if="reserve" class="mt-3" :reserve="reserve" :drops="drops" :flawless="!hints && !drops" :solved="solved" />
+      <InkGauge class="mt-3" :reserve="reserve" :drops="drops" :flawless="!hints && !drops" :solved="solved" />
     </div>
 
     <div ref="boardWrap" class="mt-2 flex min-h-64 flex-1 flex-col items-center justify-center [container-type:size]">
@@ -231,6 +233,7 @@ const winProps = computed(() => ({
         :dry="dry"
         @update:state="play"
         @checkpoint="checkpoint"
+        @spill="ink = spill(ink)"
       />
     </div>
 
@@ -245,17 +248,17 @@ const winProps = computed(() => ({
       class="mt-4 flex shrink-0 divide-x divide-line overflow-hidden rounded-xl bg-surface ring-1 ring-line"
     >
       <Button variant="ghost" class="relative flex-1 rounded-none text-fg" :disabled="solved || !history.length" @click="undo">
-        <Undo2 />
+        <ArrowUturnLeftIcon />
         {{ t('play.undo') }}
         <HapticSwitch />
       </Button>
       <Button variant="ghost" class="relative flex-1 rounded-none text-fg" :disabled="solved" @click="reset">
-        <RotateCcw />
+        <ArrowPathIcon />
         {{ t('play.reset') }}
         <HapticSwitch />
       </Button>
       <Button variant="ghost" class="relative flex-1 rounded-none text-fg" :disabled="solved" @click="hint">
-        <Lightbulb />
+        <LightBulbIcon />
         {{ t('play.hint') }}
         <span v-if="hints" class="text-muted tabular-nums">{{ hints }}</span>
         <HapticSwitch />

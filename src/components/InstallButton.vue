@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Download, Share, SquarePlus, Smartphone } from 'lucide-vue-next'
+import { ArrowDownTrayIcon } from '@heroicons/vue/20/solid'
+import { ArrowUpOnSquareIcon, DevicePhoneMobileIcon, PlusCircleIcon } from '@heroicons/vue/24/outline'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
@@ -10,9 +11,9 @@ const { t } = useI18n()
 const { mode, prompt } = useInstall()
 const showSteps = ref(false)
 const steps = [
-  { icon: Share, key: 'a' },
-  { icon: SquarePlus, key: 'b' },
-  { icon: Smartphone, key: 'c' },
+  { icon: ArrowUpOnSquareIcon, key: 'a' },
+  { icon: PlusCircleIcon, key: 'b' },
+  { icon: DevicePhoneMobileIcon, key: 'c' },
 ] as const
 
 function install() {
@@ -23,7 +24,7 @@ function install() {
 
 <template>
   <Button v-if="mode" variant="ghost" size="sm" @click="install">
-    <Download />
+    <ArrowDownTrayIcon />
     <span class="max-sm:sr-only">{{ t('install.button') }}</span>
   </Button>
   <Dialog v-model:open="showSteps">

@@ -1,4 +1,5 @@
 import type { Component } from 'vue'
+import type { Stroke } from './ink'
 
 export const difficulties = ['easy', 'medium', 'hard'] as const
 export type Difficulty = (typeof difficulties)[number]
@@ -24,8 +25,8 @@ export interface GameDefinition<Id extends string = string, P = unknown, S = unk
   progress(puzzle: P, state: S): number
   /** Next state after one hint, or null if there is nothing to reveal. */
   hint(puzzle: P, state: S): S | null
-  /** For games where drawing costs ink, see `ink.ts`: how many cells there are, and which ones are drawn. */
-  ink?: { cells(puzzle: P): number; drawn(state: S): number[] }
+  /** What the player has on the board, for the ink that corrections cost. */
+  strokes(puzzle: P, state: S): Stroke[]
 }
 
 export const defineGame = <const Id extends string, P, S>(game: GameDefinition<Id, P, S>) => game
@@ -34,12 +35,14 @@ export interface BoardProps<P, S> {
   puzzle: P
   state: S
   solved: boolean
-  /** Out of ink. Only for games with `ink`. */
-  dry?: boolean
+  /** Out of ink. */
+  dry: boolean
 }
 
 export interface BoardEmits<S> {
   'update:state': [state: S]
   /** Fired before the first change of a gesture, so the shell can store an undo point. */
   checkpoint: []
+  /** The player wasted a stroke, see `spill` in `ink.ts`. */
+  spill: []
 }

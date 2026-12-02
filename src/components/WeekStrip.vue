@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check } from 'lucide-vue-next'
+import { CheckIcon } from '@heroicons/vue/16/solid'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { weekOf } from '@/lib/dates'
@@ -36,7 +36,7 @@ const days = computed(() => {
           class="absolute inset-x-0 bottom-0 bg-linear-to-t from-(--a) to-(--b) transition-[height] duration-700 ease-out"
           :style="{ height: `${day.level * 100}%`, transitionDelay: `${i * 60}ms` }"
         />
-        <Check v-if="day.level >= 1" class="relative size-4 text-ink" :stroke-width="3" />
+        <CheckIcon v-if="day.level >= 1" class="relative size-4 text-ink" />
       </span>
     </li>
   </ol>

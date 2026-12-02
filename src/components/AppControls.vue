@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Languages, Vibrate, VibrateOff, Volume2, VolumeX } from 'lucide-vue-next'
+import { LanguageIcon, SignalIcon, SignalSlashIcon, SpeakerWaveIcon, SpeakerXMarkIcon } from '@heroicons/vue/24/outline'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { haptic, hapticsSupported } from '@/core/haptics'
@@ -31,8 +31,8 @@ function cycleLocale() {
       :aria-pressed="settings.sound"
       @click="settings.sound = !settings.sound"
     >
-      <Volume2 v-if="settings.sound" />
-      <VolumeX v-else />
+      <SpeakerWaveIcon v-if="settings.sound" />
+      <SpeakerXMarkIcon v-else />
     </Button>
     <Button
       v-if="hapticsSupported"
@@ -43,12 +43,12 @@ function cycleLocale() {
       :aria-pressed="settings.haptics"
       @click="toggleHaptics"
     >
-      <Vibrate v-if="settings.haptics" />
-      <VibrateOff v-else />
+      <SignalIcon v-if="settings.haptics" />
+      <SignalSlashIcon v-else />
       <HapticSwitch v-if="!settings.haptics" force />
     </Button>
     <Button variant="ghost" size="sm" :aria-label="t('common.language')" @click="cycleLocale">
-      <Languages />
+      <LanguageIcon />
       <span class="uppercase">{{ settings.locale }}</span>
     </Button>
   </div>

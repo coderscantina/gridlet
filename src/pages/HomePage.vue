@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useIntervalFn, useNow } from '@vueuse/core'
-import { CircleUserRound, Clock } from 'lucide-vue-next'
+import { ClockIcon } from '@heroicons/vue/16/solid'
+import { UserCircleIcon } from '@heroicons/vue/24/outline'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppControls from '@/components/AppControls.vue'
@@ -60,7 +61,7 @@ const dayLevel = (day: string) => (progress.activeDays.value.get(day) ?? 0) / ga
           <InstallButton />
           <AppControls />
           <Button variant="ghost" size="icon" :aria-label="player ? t('account.open', { name: player.name }) : t('account.joinTitle')" @click="openDialog()">
-            <CircleUserRound :class="player && 'text-success'" />
+            <UserCircleIcon :class="player && 'text-success'" />
           </Button>
         </div>
       </header>
@@ -92,7 +93,7 @@ const dayLevel = (day: string) => (progress.activeDays.value.get(day) ?? 0) / ga
               <p class="mt-1 text-sm font-semibold whitespace-nowrap text-muted">{{ t('home.dayStreak', progress.overallStreak.value) }}</p>
             </div>
             <p class="ml-auto flex items-center gap-1.5 self-start rounded-lg bg-raised px-2.5 py-1 text-xs font-semibold text-muted tabular-nums">
-              <Clock class="size-3.5" />
+              <ClockIcon class="size-3.5" />
               {{ t('home.nextIn', { time: countdown }) }}
             </p>
           </div>

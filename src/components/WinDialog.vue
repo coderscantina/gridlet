@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useClipboard, useTransition } from '@vueuse/core'
-import { ArrowRight, Check, Droplet, Lightbulb, Pencil, Share2, Snowflake, Sparkles, Trophy } from 'lucide-vue-next'
+import { LightBulbIcon, PaintBrushIcon, PencilIcon, ShieldCheckIcon, TrophyIcon } from '@heroicons/vue/16/solid'
+import { ArrowRightIcon, CheckIcon, ShareIcon } from '@heroicons/vue/20/solid'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
@@ -9,6 +10,7 @@ import { games, type Game } from '@/core/registry'
 import { useProgress } from '@/core/progress'
 import type { Difficulty, Mode } from '@/core/types'
 import { formatTime } from '@/lib/utils'
+import FlawlessSeal from './FlawlessSeal.vue'
 import LeaderboardPanel from './LeaderboardPanel.vue'
 import StreakFlame from './StreakFlame.vue'
 import WeekStrip from './WeekStrip.vue'
@@ -21,7 +23,7 @@ const props = defineProps<{
   seed: number
   ms: number
   hints: number
-  /** Ink spent on redraws. */
+  /** Ink spent on corrections. */
   drops: number
   dry: boolean
   streak: number
@@ -37,7 +39,8 @@ const { copy, copied } = useClipboard({ legacy: true })
 
 const titles = computed(() => tm('win.titles') as unknown as string[])
 const titleIndex = ref(Math.floor(Math.random() * 5))
-const title = computed(() => rt(titles.value[titleIndex.value % titles.value.length]!))
+const flawless = computed(() => !props.hints && !props.drops)
+const title = computed(() => (flawless.value ? t('win.flawlessTitle') : rt(titles.value[titleIndex.value % titles.value.length]!)))
 
 const shownMs = useTransition(
   computed(() => (open.value ? props.ms : 0)),
@@ -50,14 +53,13 @@ const shownStreak = useTransition(
 
 const upNext = computed(() => games.filter((g) => g.id !== props.game.id && !progress.dailyResult(g.id)))
 
-const flawless = computed(() => !props.hints && !props.drops)
 /** What kept the run from being flawless. */
 const flaws = computed(() => [
-  ...(props.hints ? [{ icon: Lightbulb, emoji: '💡', label: t('play.hints', props.hints) }] : []),
+  ...(props.hints ? [{ icon: LightBulbIcon, emoji: '💡', label: t('play.hints', props.hints) }] : []),
   ...(props.dry
-    ? [{ icon: Pencil, emoji: '✏️', label: t('ink.chalk') }]
+    ? [{ icon: PencilIcon, emoji: '✏️', label: t('ink.chalk') }]
     : props.drops
-      ? [{ icon: Droplet, emoji: '💧', label: t('ink.redrawn') }]
+      ? [{ icon: PaintBrushIcon, emoji: '💧', label: t('ink.corrected') }]
       : []),
 ])
 
@@ -86,12 +88,17 @@ async function share() {
 <template>
   <Dialog v-model:open="open">
     <DialogContent class="text-center" :style="{ '--a': game.accent[0], '--b': game.accent[1] }">
-      <div class="pointer-events-none absolute inset-x-0 top-0 h-40 bg-linear-to-b from-(--a)/25 to-transparent" />
+      <div
+        class="pointer-events-none absolute inset-x-0 top-0 bg-linear-to-b to-transparent"
+        :class="flawless ? 'h-72 from-(--a)/40' : 'h-40 from-(--a)/25'"
+      />
       <div class="relative">
         <p class="text-sm font-semibold text-muted">
           {{ t(`games.${game.id}.name`) }} · {{ mode === 'daily' ? t('mode.daily', { n: dayNumber }) : t(`difficulty.${difficulty}`) }}
         </p>
+        <FlawlessSeal v-if="flawless" class="mx-auto mt-4 mb-1 w-24" />
         <DialogTitle class="mt-1 text-4xl">{{ title }}</DialogTitle>
+        <p v-if="flawless" class="mt-1 animate-rise font-semibold text-(--a) [animation-delay:200ms]">{{ t('win.flawlessLead') }}</p>
         <DialogDescription class="sr-only">{{ t('win.time') }} {{ formatTime(ms) }}</DialogDescription>
 
         <p class="mt-5 bg-linear-to-br from-(--a) to-(--b) bg-clip-text font-display text-7xl font-extrabold text-transparent tabular-nums">
@@ -100,13 +107,7 @@ async function share() {
 
         <div class="mt-4 flex flex-wrap justify-center gap-2 text-sm font-semibold">
           <span v-if="personalBest" class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-flame/15 px-3 py-1.5 text-flame">
-            <Trophy class="size-4" />{{ t('win.personalBest') }}
-          </span>
-          <span
-            v-if="flawless"
-            class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-success/15 px-3 py-1.5 text-success [animation-delay:120ms]"
-          >
-            <Sparkles class="size-4" />{{ t('win.flawless') }}
+            <TrophyIcon class="size-4" />{{ t('win.personalBest') }}
           </span>
           <span
             v-for="flaw in flaws"
@@ -119,7 +120,7 @@ async function share() {
             v-if="earnedFreeze"
             class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-frost/15 px-3 py-1.5 text-frost [animation-delay:240ms]"
           >
-            <Snowflake class="size-4" />{{ t('win.freezeEarned') }}
+            <ShieldCheckIcon class="size-4" />{{ t('win.freezeEarned') }}
           </span>
         </div>
 
@@ -135,15 +136,15 @@ async function share() {
         <LeaderboardPanel v-if="mode === 'daily'" class="mt-3" :game="game.id" :day="progress.today" />
 
         <Button variant="secondary" class="mt-5 w-full" @click="share">
-          <Check v-if="copied" />
-          <Share2 v-else />
+          <CheckIcon v-if="copied" />
+          <ShareIcon v-else />
           {{ copied ? t('win.copied') : t('win.share') }}
         </Button>
 
         <template v-if="mode === 'train'">
           <Button variant="accent" size="lg" class="mt-3 w-full" @click="emit('next')">
             {{ t('win.nextPuzzle') }}
-            <ArrowRight />
+            <ArrowRightIcon />
           </Button>
         </template>
         <template v-else>
@@ -164,7 +165,7 @@ async function share() {
                   <span class="block font-display font-bold">{{ t(`games.${g.id}.name`) }}</span>
                   <span class="block text-xs text-muted">{{ t(`games.${g.id}.tagline`) }}</span>
                 </span>
-                <ArrowRight class="size-5 text-muted transition group-hover:translate-x-1 group-hover:text-fg" />
+                <ArrowRightIcon class="size-5 text-muted transition group-hover:translate-x-1 group-hover:text-fg" />
               </RouterLink>
             </div>
           </div>

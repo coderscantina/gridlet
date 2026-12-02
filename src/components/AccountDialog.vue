@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { browserSupportsWebAuthn, WebAuthnError } from '@simplewebauthn/browser'
 import { useMutation } from '@tanstack/vue-query'
-import { Fingerprint, KeyRound, LogOut, Trash2 } from 'lucide-vue-next'
+import { ArrowRightStartOnRectangleIcon, FingerPrintIcon, KeyIcon, TrashIcon } from '@heroicons/vue/20/solid'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -86,7 +86,7 @@ watch(dialogOpen, (open) => {
             class="mt-1.5 h-12 w-full rounded-xl bg-raised px-4 text-base ring-1 ring-line outline-none placeholder:text-muted focus-visible:ring-fg/70"
           />
           <Button type="submit" variant="accent" size="lg" class="mt-3 w-full" :disabled="!validName || isPending">
-            <Fingerprint />
+            <FingerPrintIcon />
             {{ t('account.join') }}
           </Button>
           <div class="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4">
@@ -119,11 +119,11 @@ watch(dialogOpen, (open) => {
 
         <div class="mt-5 grid gap-2">
           <Button class="justify-start" :disabled="isPending" @click="mutate('addPasskey')">
-            <KeyRound />
+            <KeyIcon />
             {{ t('account.addPasskey') }}
           </Button>
           <Button class="justify-start" :disabled="isPending" @click="mutate('logout')">
-            <LogOut />
+            <ArrowRightStartOnRectangleIcon />
             {{ t('account.logout') }}
           </Button>
           <Button
@@ -133,7 +133,7 @@ watch(dialogOpen, (open) => {
             :disabled="isPending"
             @click="confirmDelete = true"
           >
-            <Trash2 />
+            <TrashIcon />
             {{ t('account.delete') }}
           </Button>
           <div v-else class="rounded-xl p-4 ring-1 ring-danger/50">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { X } from 'lucide-vue-next'
+import { XMarkIcon } from '@heroicons/vue/24/outline'
 import { DialogClose, DialogContent, DialogOverlay, DialogPortal } from 'reka-ui'
 import type { HTMLAttributes, StyleValue } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -25,7 +25,7 @@ const { t } = useI18n()
       <DialogClose
         class="absolute top-4 right-4 grid size-9 cursor-pointer place-items-center rounded-xl text-muted transition hover:bg-raised hover:text-fg focus-visible:ring-2 focus-visible:ring-fg/60 focus-visible:outline-none"
       >
-        <X class="size-5" />
+        <XMarkIcon class="size-5" />
         <span class="sr-only">{{ t('common.close') }}</span>
       </DialogClose>
     </DialogContent>

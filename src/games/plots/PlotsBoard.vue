@@ -177,8 +177,8 @@ watch(
 
 <template>
   <div
-    class="relative aspect-square w-full max-w-[100cqh] rounded-[1.75rem] bg-surface p-[3%] ring-1 ring-line transition-shadow duration-700"
-    :class="solved && 'shadow-[0_0_60px_-10px_var(--a)]'"
+    class="relative aspect-square w-full max-w-[100cqh] rounded-[1.75rem] bg-surface p-[3%] ring-1 ring-line transition-[box-shadow,filter] duration-700"
+    :class="[solved && 'shadow-[0_0_60px_-10px_var(--a)]', dry && 'saturate-15']"
   >
     <div
       ref="grid"

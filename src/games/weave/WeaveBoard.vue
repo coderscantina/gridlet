@@ -155,6 +155,7 @@ function onPointerUp() {
   const word = match(props.puzzle, props.state, path)
   if (word === null) {
     if (path.length > 2) {
+      emit('spill')
       shaking.value = true
       feedback.error()
     }
@@ -173,7 +174,7 @@ watch(
 </script>
 
 <template>
-  <div class="flex size-full flex-col gap-3 sm:gap-4">
+  <div class="flex size-full flex-col gap-3 transition-[filter] duration-700 sm:gap-4" :class="dry && 'saturate-15'">
     <div class="shrink-0 rounded-2xl bg-surface p-3 ring-1 ring-line sm:p-4">
       <p class="text-xs font-semibold text-muted">{{ t('games.weave.theme') }}</p>
       <p class="font-display text-lg font-bold sm:text-xl">{{ puzzle.theme }}</p>

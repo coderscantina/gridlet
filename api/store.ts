@@ -19,7 +19,7 @@ export interface Result {
   ms: number
   hints: number
   undos: number
-  /** Ink spent on redraws, at most the reserve. Missing on results from before there was ink. */
+  /** Ink spent on corrections, at most the reserve. Missing on results from before there was ink. */
   drops?: number
   submittedAt: number
 }
@@ -56,12 +56,12 @@ export interface Store {
 /** A hint weighs as much as this many drops of ink. */
 const HINT_DROPS = 5
 
-/** Redraws count from this daily on, so nobody's earlier result moves. */
+/** Corrections count from this daily on, so nobody's earlier result moves. */
 const INK_FROM = '2026-12-04'
 export const countsInk = (day: string) => day >= INK_FROM
 
 /**
- * Sorts results as text, best first: fewest hints and redraws, weighed into one number that nobody gets
+ * Sorts results as text, best first: fewest hints and corrections, weighed into one number that nobody gets
  * to see, then time, then whoever was there first. The player id at the end keeps two results from ever being equal.
  */
 export const rankKey = ({ day, hints, drops = 0, ms, submittedAt, playerId }: Result) => {

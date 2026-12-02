@@ -13,7 +13,7 @@ export interface ResultInput {
   ms: number
   hints: number
   undos: number
-  /** Ink spent on redraws, for games with ink. */
+  /** Ink spent on corrections. Missing from apps older than ink. */
   drops?: number
   state: unknown
 }
@@ -23,8 +23,8 @@ export interface LeaderboardEntry {
   name: string
   ms: number
   hints: number
-  /** Spent ink on redraws. With no hints either, the run was flawless. */
-  redrawn: boolean
+  /** Spent ink. With no hints either, the run was flawless. */
+  corrected: boolean
   you: boolean
 }
 

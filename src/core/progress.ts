@@ -10,7 +10,7 @@ export interface DailyResult {
   ms: number
   hints: number
   undos: number
-  /** Ink spent on redraws, for games with ink. */
+  /** Ink spent on corrections. Missing on results from before there was ink. */
   drops?: number
   finishedAt: number
 }

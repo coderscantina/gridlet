@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ArrowRight, CircleCheck, Snowflake } from 'lucide-vue-next'
+import { ShieldCheckIcon } from '@heroicons/vue/16/solid'
+import { ArrowRightIcon, CheckCircleIcon } from '@heroicons/vue/20/solid'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
@@ -54,7 +55,7 @@ const practice = computed(() => ({ name: 'play', params: { gameId: props.game.id
             {{ streak.count }}
           </span>
           <span class="flex items-center gap-1 text-muted" :title="t('streak.freezes', stats.freezes)">
-            <Snowflake class="size-4" :class="stats.freezes ? 'text-frost' : 'text-muted/50'" />
+            <ShieldCheckIcon class="size-4" :class="stats.freezes ? 'text-frost' : 'text-muted/50'" />
             {{ stats.freezes }}
           </span>
         </span>
@@ -74,13 +75,13 @@ const practice = computed(() => ({ name: 'play', params: { gameId: props.game.id
           :to="daily"
           class="flex h-11 flex-1 items-center gap-2 rounded-xl bg-success/8 px-4 font-semibold text-success tabular-nums ring-1 ring-success/30 transition-colors duration-100 hover:bg-success/12 focus-visible:ring-fg/70 focus-visible:outline-none"
         >
-          <CircleCheck class="size-5" />
+          <CheckCircleIcon class="size-5" />
           {{ t('home.solvedIn', { time: formatTime(today.ms) }) }}
         </RouterLink>
         <Button v-else as-child variant="accent" class="flex-1">
           <RouterLink :to="daily">
             {{ player ? t('home.playDaily') : t('home.joinToPlay') }}
-            <ArrowRight class="transition group-hover:translate-x-0.5" />
+            <ArrowRightIcon class="transition group-hover:translate-x-0.5" />
           </RouterLink>
         </Button>
         <Button as-child variant="secondary">

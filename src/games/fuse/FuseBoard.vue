@@ -195,8 +195,8 @@ watch(
     role="application"
     tabindex="0"
     :aria-label="t('games.fuse.board')"
-    class="group/board relative aspect-square w-full max-w-[100cqh] touch-none rounded-[1.75rem] bg-surface p-[3%] ring-1 ring-line transition-shadow duration-700 outline-none select-none focus-visible:ring-2 focus-visible:ring-fg/50"
-    :class="[shaking && 'animate-shake', solved && 'shadow-[0_0_60px_-10px_var(--a)]']"
+    class="group/board relative aspect-square w-full max-w-[100cqh] touch-none rounded-[1.75rem] bg-surface p-[3%] ring-1 ring-line transition-[box-shadow,filter] duration-700 outline-none select-none focus-visible:ring-2 focus-visible:ring-fg/50"
+    :class="[shaking && 'animate-shake', solved && 'shadow-[0_0_60px_-10px_var(--a)]', dry && 'saturate-15']"
     @keydown="onKey"
     @animationend="shaking = false"
   >

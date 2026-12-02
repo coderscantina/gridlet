@@ -8,10 +8,10 @@ import {
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server'
 import { cleanName, type Leaderboard, type LeaderboardEntry, type Player } from '@/core/contract'
-import { reserveOf } from '@/core/ink'
+import { dailyDifficulty } from '@/core/daily'
+import { inkReserve } from '@/core/ink'
 import { isGameId, verifyDaily } from '@/core/verify'
 import type { GameId } from '@/core/registry'
-import type { TrailState } from '@/games/trail'
 import { countsInk, rankKey, type Challenge, type Passkey, type Result, type Store } from './store'
 
 const HOUR = 3_600_000
@@ -142,7 +142,7 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
       name: names.get(playerId) ?? '–',
       ms,
       hints,
-      redrawn: drops > 0,
+      corrected: drops > 0,
       you: playerId === you,
     }))
   }
@@ -266,8 +266,8 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
         if (drops !== undefined && !isCount(drops, 1e6)) throw new HttpError(400, 'bad-request')
         if (!isOpen(day, now())) throw new HttpError(422, 'day-closed')
         if (!verifyDaily(game, day, state)) throw new HttpError(422, 'not-solved')
-        const reserve = game === 'trail' && countsInk(day) ? reserveOf((state as TrailState).path.length) : 0
-        // An app from before there was ink doesn't count redraws. It loses half the reserve.
+        const reserve = countsInk(day) ? inkReserve[dailyDifficulty(day)] : 0
+        // An app from before there was ink doesn't count corrections. It loses half the reserve.
         const spent = Math.min(drops ?? Math.round(reserve / 2), reserve)
         await store.addResult({ playerId: player.id, game, day, ms, hints, undos, drops: spent, submittedAt: now() })
         return done()

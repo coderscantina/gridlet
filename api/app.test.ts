@@ -95,12 +95,12 @@ describe.each(stores)('API on the $name store', ({ open }) => {
     expect(you?.rank).toBe(3)
   })
 
-  it('weighs hints against redraws, and charges half the ink to apps that send none', async () => {
+  it('weighs hints against corrections, and charges half the ink to apps that send none', async () => {
     const players = { Ada: { hints: 3, drops: 0 }, Bob: {}, Cleo: { drops: 1 }, Dan: { hints: 1, drops: 0 }, Eve: { drops: 0 } }
     for (const [name, over] of Object.entries(players)) await submit(await signUp(name), over)
     const { top } = await board()
     expect(top.map((e) => e.name)).toEqual(['Eve', 'Cleo', 'Dan', 'Bob', 'Ada'])
-    expect(top.map((e) => e.redrawn)).toEqual([false, true, false, true, false])
+    expect(top.map((e) => e.corrected)).toEqual([false, true, false, true, false])
   })
 
   it('shows your own rank below the top ten', async () => {

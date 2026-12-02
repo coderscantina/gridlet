@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Droplet, Lightbulb, Sparkles } from 'lucide-vue-next'
+import { LightBulbIcon, PaintBrushIcon, SparklesIcon } from '@heroicons/vue/16/solid'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
@@ -55,18 +55,18 @@ async function retry() {
           entry.rank
         }}</span>
         <span class="min-w-0 flex-1 truncate"><bdi>{{ entry.name }}</bdi></span>
-        <span v-if="!entry.hints && !entry.redrawn" class="text-(--a)">
-          <Sparkles class="size-4" aria-hidden="true" />
+        <span v-if="!entry.hints && !entry.corrected" class="text-(--a)">
+          <SparklesIcon class="size-4" aria-hidden="true" />
           <span class="sr-only">{{ t('win.flawless') }}</span>
         </span>
         <span v-if="entry.hints" class="flex items-center gap-1 text-sm text-muted">
-          <Lightbulb class="size-3.5" aria-hidden="true" />
+          <LightBulbIcon class="size-3.5" aria-hidden="true" />
           <span aria-hidden="true">{{ entry.hints }}</span>
           <span class="sr-only">{{ t('play.hints', entry.hints) }}</span>
         </span>
-        <span v-if="entry.redrawn" class="text-muted">
-          <Droplet class="size-3.5" aria-hidden="true" />
-          <span class="sr-only">{{ t('ink.redrawn') }}</span>
+        <span v-if="entry.corrected" class="text-muted">
+          <PaintBrushIcon class="size-3.5" aria-hidden="true" />
+          <span class="sr-only">{{ t('ink.corrected') }}</span>
         </span>
         <span class="w-14 shrink-0 text-right">{{ formatTime(entry.ms) }}</span>
       </li>

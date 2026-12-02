@@ -1,18 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { Game } from '@/core/registry'
 import GameArt from './GameArt.vue'
 
-const props = defineProps<{ game: Game }>()
+defineProps<{ game: Game }>()
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
-const rules = computed(() => [
-  ...(['a', 'b', 'c'] as const).map((rule) => t(`games.${props.game.id}.rules.${rule}`)),
-  ...('ink' in props.game ? [t('ink.rule')] : []),
-])
+const rules = ['a', 'b', 'c', 'd'] as const
 </script>
 
 <template>
@@ -24,11 +20,11 @@ const rules = computed(() => [
       <DialogTitle>{{ t(`games.${game.id}.name`) }}</DialogTitle>
       <DialogDescription class="mt-1 text-[15px]">{{ t(`games.${game.id}.tagline`) }}</DialogDescription>
       <ol class="mt-5 space-y-3">
-        <li v-for="(rule, i) in rules" :key="i" class="flex gap-3 leading-relaxed">
+        <li v-for="(rule, i) in rules" :key="rule" class="flex gap-3 leading-relaxed">
           <span class="grid size-6 shrink-0 place-items-center rounded-lg bg-(--a)/15 font-display font-bold text-(--a) tabular-nums">{{
             i + 1
           }}</span>
-          <span>{{ rule }}</span>
+          <span>{{ t(`games.${game.id}.rules.${rule}`) }}</span>
         </li>
       </ol>
       <DialogClose as-child>
