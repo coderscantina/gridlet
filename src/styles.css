@@ -33,7 +33,7 @@
   --animate-twinkle: twinkle 2.6s ease-in-out infinite;
   --animate-burst: burst 620ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
 
-  --animate-land: land 380ms ease-out both;
+  --animate-claim: claim 560ms ease-out both;
   --animate-bill: bill 1300ms ease-out both;
   --animate-cool: cool 900ms ease-out both;
   --animate-shockwave: shockwave 560ms cubic-bezier(0.1, 0.7, 0.2, 1) both;
@@ -98,20 +98,18 @@
       transform: none;
     }
   }
-  @keyframes land {
+  @keyframes claim {
     0% {
-      transform: translateY(-55%) scale(0.9);
+      transform: scale(0.8);
       opacity: 0;
     }
-    55% {
-      transform: translateY(6%) scale(1.1, 0.84);
-      opacity: 1;
-    }
-    78% {
-      transform: translateY(-4%) scale(0.96, 1.05);
+    30% {
+      transform: scale(1.04);
+      opacity: 0.6;
     }
     100% {
       transform: none;
+      opacity: 0;
     }
   }
   @keyframes pop {
@@ -233,19 +231,6 @@
 }
 
 /* Started from inline styles, where Tailwind can't see that they are used. */
-@keyframes hop {
-  0%,
-  60%,
-  100% {
-    transform: none;
-  }
-  30% {
-    transform: translateY(-32%) rotate(-6deg);
-  }
-  75% {
-    transform: scale(1.08, 0.9);
-  }
-}
 @keyframes stretch {
   from {
     scale: var(--from);

@@ -258,6 +258,32 @@ export const feedback = {
   clack(force: number) {
     play([{ freq: 520 + Math.random() * 500, to: 240, duration: 0.05, gain: 0.02 + force * 0.07 }])
   },
+  /** Two quick peeps, every bird at its own pitch. */
+  chirp(i: number, at = 0) {
+    const freq = scale(i) * 4
+    play([
+      { freq: freq * 0.8, to: freq * 1.15, at, duration: 0.07, gain: 0.05 },
+      { freq, to: freq * 1.35, at: at + 0.08, duration: 0.1, gain: 0.06 },
+    ])
+  },
+  /** An annoyed bird. Played with `bump`, which brings the vibration. */
+  squawk(at = 0) {
+    play([0, 0.1].map((gap) => ({ freq: 980, to: 520, at: at + gap, duration: 0.09, gain: 0.06, voice: 'square' as const })))
+  },
+  /** Wings, for `seconds`. */
+  flutter(seconds: number) {
+    const beats = Math.round(seconds / 0.075)
+    play(
+      Array.from({ length: beats }, (_, k) => ({
+        freq: 1500,
+        to: 400,
+        at: k * 0.075,
+        duration: 0.06,
+        gain: 0.045,
+        voice: 'noise' as const,
+      })),
+    )
+  },
   win() {
     const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568]
     play(chord.map((freq, i) => ({ freq, at: i * 0.06, duration: 1.1, gain: 0.1 })))
