@@ -68,6 +68,7 @@ DYNAMODB_ENDPOINT=http://localhost:8000 bun run test
 1. Create `src/games/<id>/` with a generator, a `rating.ts`, a board component and an `index.ts` that calls `defineGame` (see `src/core/types.ts`).
 2. Add it to `games` in `src/core/registry.ts`, and write a `verify.ts` that checks a finished board for the leaderboard. Register it in `src/core/verify.ts`.
 3. Add `games.<id>` strings to `src/i18n/en.ts` and `de.ts`, and a drawing to `src/components/GameArt.vue`.
+4. Give it an instrument in `src/core/audio.ts` and an emoji for shared results in `src/core/share.ts`.
 
 The shell (`src/pages/PlayPage.vue`) owns the timer, undo, hints, saving, streaks and the win screen. A board only renders `puzzle` and `state`, and emits `update:state`, plus `checkpoint` before each gesture so undo has a point to return to.
 
