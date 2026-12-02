@@ -12,12 +12,12 @@ import RulesDialog from '@/components/RulesDialog.vue'
 import WinDialog from '@/components/WinDialog.vue'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { celebrate } from '@/core/confetti'
 import { dailyDifficulty, dailySeed } from '@/core/daily'
 import { feedback, WAVE_MS } from '@/core/feedback'
 import { draw, drawHint, dropsOf, freshInk, goBack, inkReserve, inkSpent, spill, type Ink } from '@/core/ink'
 import { useOutbox } from '@/core/outbox'
 import { useProgress, type WinOutcome } from '@/core/progress'
+import { celebrate } from '@/core/particles'
 import { findGame } from '@/core/registry'
 import { loadSession, saveSession } from '@/core/session'
 import { useSettings } from '@/core/settings'
@@ -64,6 +64,7 @@ const outcome = ref<WinOutcome | null>(null)
 const showWin = ref(false)
 const showRules = ref(!settings.value.seenRules.includes(game.id))
 const boardWrap = ref<HTMLElement>()
+const finale = shallowRef<Element>()
 
 const fraction = computed(() => (solved.value ? 1 : game.progress(puzzle, state.value)))
 const accent = { '--a': game.accent[0], '--b': game.accent[1] }
@@ -132,8 +133,7 @@ function win() {
   stopwatch.stop()
   setTimeout(() => {
     feedback.win()
-    const box = boardWrap.value?.getBoundingClientRect()
-    celebrate([...game.accent, '#ffffff', '#ff9f1c'], box && { x: box.left + box.width / 2, y: box.top + box.height / 2 })
+    celebrate(finale.value ?? boardWrap.value, { x: 0.5, y: 0.5 }, [...game.accent, '#ffffff', '#ff9f1c'])
   }, WAVE_MS)
   const run = { ms: Math.round(stopwatch.elapsed.value), hints: hints.value, undos: undos.value, drops: drops.value }
   outcome.value = progress.recordWin(game.id, { seed, difficulty, ...run }, isDaily ? day : null)
@@ -193,7 +193,12 @@ const winProps = computed(() => ({
             {{ isDaily ? t('mode.daily', { n: puzzleNumber(day) }) : t('mode.train') }} · {{ t(`difficulty.${difficulty}`) }}
           </p>
         </div>
-        <span class="px-2 font-display text-xl font-bold tabular-nums" role="timer" :aria-label="t('play.timer')">
+        <span
+          class="px-2 font-display text-xl font-bold tabular-nums transition-colors duration-500"
+          :class="solved && 'text-(--a)'"
+          role="timer"
+          :aria-label="t('play.timer')"
+        >
           {{ formatTime(stopwatch.elapsed.value) }}
         </span>
         <Button variant="ghost" size="icon" :aria-label="t('play.howToPlay')" @click="showRules = true">
@@ -213,14 +218,23 @@ const winProps = computed(() => ({
       </div>
 
       <div
-        class="h-1 overflow-hidden rounded-full bg-raised"
+        class="h-1 rounded-full bg-raised"
         role="progressbar"
         :aria-label="t('play.progress')"
         :aria-valuenow="Math.round(fraction * 100)"
         aria-valuemin="0"
         aria-valuemax="100"
       >
-        <div class="h-full rounded-full bg-(--a) transition-[width] duration-300 ease-out" :style="{ width: `${fraction * 100}%` }" />
+        <div
+          class="relative h-full rounded-full bg-(--a) transition-[width] duration-500 ease-[cubic-bezier(0.3,1.5,0.6,1)]"
+          :style="{ width: `${fraction * 100}%` }"
+        >
+          <span
+            v-if="fraction"
+            :key="fraction"
+            class="absolute top-1/2 right-0 h-2 w-10 max-w-full -translate-y-1/2 animate-cool rounded-full bg-linear-to-r from-transparent to-white shadow-[6px_0_14px_var(--a)]"
+          />
+        </div>
       </div>
       <InkGauge class="mt-3" :reserve="reserve" :spent="spent" :flawless="!spent" :solved="solved" />
     </div>
@@ -235,6 +249,7 @@ const winProps = computed(() => ({
         @update:state="play"
         @checkpoint="checkpoint"
         @spill="ink = spill(ink)"
+        @finale="finale = $event"
       />
     </div>
 
@@ -248,18 +263,20 @@ const winProps = computed(() => ({
       data-shot="play-controls"
       class="mt-4 flex shrink-0 divide-x divide-line overflow-hidden rounded-xl bg-surface ring-1 ring-line"
     >
-      <Button variant="ghost" class="relative flex-1 rounded-none text-fg" :disabled="solved || !history.length" @click="undo">
-        <ArrowUturnLeftIcon />
+      <Button variant="ghost" class="group/tool relative flex-1 rounded-none text-fg" :disabled="solved || !history.length" @click="undo">
+        <ArrowUturnLeftIcon class="transition duration-400 ease-[cubic-bezier(0.34,1.8,0.64,1)] group-active/tool:-rotate-45" />
         {{ t('play.undo') }}
         <HapticSwitch />
       </Button>
-      <Button variant="ghost" class="relative flex-1 rounded-none text-fg" :disabled="solved" @click="reset">
-        <ArrowPathIcon />
+      <Button variant="ghost" class="group/tool relative flex-1 rounded-none text-fg" :disabled="solved" @click="reset">
+        <ArrowPathIcon class="transition duration-400 ease-[cubic-bezier(0.34,1.8,0.64,1)] group-active/tool:-rotate-180" />
         {{ t('play.reset') }}
         <HapticSwitch />
       </Button>
-      <Button variant="ghost" class="relative flex-1 rounded-none text-fg" :disabled="solved" @click="hint">
-        <LightBulbIcon />
+      <Button variant="ghost" class="group/tool relative flex-1 rounded-none text-fg" :disabled="solved" @click="hint">
+        <LightBulbIcon
+          class="transition duration-400 ease-[cubic-bezier(0.34,1.8,0.64,1)] group-active/tool:scale-125 group-active/tool:text-flame"
+        />
         {{ t('play.hint') }}
         <span v-if="hints" class="text-muted tabular-nums">{{ hints }}</span>
         <HapticSwitch />

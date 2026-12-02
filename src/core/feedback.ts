@@ -44,12 +44,27 @@ for (const type of ['touchend', 'click', 'keydown'])
 
 interface Note {
   freq: number
+  /** Slides to this frequency over the note. */
+  to?: number
   /** Seconds from now. */
   at?: number
   duration?: number
   gain?: number
-  /** Mallet adds a bright, fast-decaying overtone to a soft sine; square is for errors. */
-  voice?: 'mallet' | 'square'
+  /** Mallet adds a bright, fast-decaying overtone to a soft sine; square is for errors; noise hisses up to `freq`. */
+  voice?: 'mallet' | 'square' | 'noise'
+}
+
+let hiss: AudioBuffer | null = null
+function noise(ctx: AudioContext) {
+  if (!hiss) {
+    hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+    const samples = hiss.getChannelData(0)
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+  }
+  const source = ctx.createBufferSource()
+  source.buffer = hiss
+  source.loop = true
+  return source
 }
 
 function play(notes: Note[]) {
@@ -58,7 +73,7 @@ function play(notes: Note[]) {
   // Notes queued on a blocked context would all sound at once when it starts.
   if (ctx.state !== 'running' && !navigator.userActivation.isActive) return
   const now = ctx.currentTime
-  for (const { freq, at = 0, duration = 0.22, gain = 0.14, voice = 'mallet' } of notes) {
+  for (const { freq, to, at = 0, duration = 0.22, gain = 0.14, voice = 'mallet' } of notes) {
     const start = now + at
     const partials =
       voice === 'mallet'
@@ -69,13 +84,17 @@ function play(notes: Note[]) {
         : [{ ratio: 1, level: 1, decay: duration, type: 'square' as const }]
     const tone = ctx.createBiquadFilter()
     tone.type = 'lowpass'
-    tone.frequency.value = voice === 'mallet' ? 5200 : 900
+    tone.frequency.value = voice === 'mallet' ? 5200 : voice === 'noise' ? freq : 900
+    if (voice === 'noise' && to) tone.frequency.setValueAtTime(freq, start).exponentialRampToValueAtTime(to, start + duration)
     tone.connect(out)
     for (const p of partials) {
-      const osc = ctx.createOscillator()
+      const osc = voice === 'noise' ? noise(ctx) : ctx.createOscillator()
       const env = ctx.createGain()
-      osc.type = p.type
-      osc.frequency.value = freq * p.ratio
+      if (osc instanceof OscillatorNode) {
+        osc.type = p.type
+        osc.frequency.setValueAtTime(freq * p.ratio, start)
+        if (to) osc.frequency.exponentialRampToValueAtTime(to * p.ratio, start + p.decay)
+      }
       env.gain.setValueAtTime(0, start)
       env.gain.linearRampToValueAtTime(gain * p.level, start + 0.004)
       env.gain.exponentialRampToValueAtTime(0.0001, start + p.decay)
@@ -141,11 +160,11 @@ export const feedback = {
     ])
     haptic(buzz.checkpoint)
   },
-  place(i: number) {
+  place(i: number, at = 0) {
     const base = scale(i + 4)
     play([
-      { freq: base / 2, duration: 0.18, gain: 0.12 },
-      { freq: base, at: 0.03, duration: 0.28, gain: 0.1 },
+      { freq: base / 2, at, duration: 0.18, gain: 0.12 },
+      { freq: base, at: at + 0.03, duration: 0.28, gain: 0.1 },
     ])
     haptic(buzz.place)
   },
@@ -203,6 +222,32 @@ export const feedback = {
       { freq: 1175, at: 0.09, duration: 0.45, gain: 0.05 },
     ])
     haptic(buzz.hint)
+  },
+  /** Ink leaves the gauge. No vibration, it always comes with a sound that has one. */
+  drip(count: number) {
+    play(
+      Array.from({ length: Math.min(count, 5) }, (_, k) => ({
+        freq: 620 - k * 60,
+        to: 240 - k * 20,
+        at: 0.2 + k * 0.08,
+        duration: 0.13,
+        gain: 0.07,
+      })),
+    )
+  },
+  /** Two things ran into each other, harder with every step. Played under the note that goes with it. */
+  crash(force: number, at = 0) {
+    play([
+      { freq: 150, to: 48, at, duration: 0.16 + force * 0.1, gain: 0.14 + force * 0.12 },
+      { freq: 2600, to: 300, at, duration: 0.07 + force * 0.08, gain: 0.05 + force * 0.05, voice: 'noise' },
+    ])
+  },
+  /** Plays under `win`, which brings the vibration. */
+  boom() {
+    play([
+      { freq: 130, to: 28, duration: 0.9, gain: 0.5 },
+      { freq: 5200, to: 90, duration: 0.8, gain: 0.3, voice: 'noise' },
+    ])
   },
   win() {
     const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568]

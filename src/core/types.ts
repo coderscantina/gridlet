@@ -16,7 +16,7 @@ export interface GameDefinition<Id extends string = string, P = unknown, S = unk
   icon: Component
   /** Two colors for gradients, as CSS color values. */
   accent: readonly [string, string]
-  /** Board component. Props: puzzle, state, solved. Emits: update:state, checkpoint. */
+  /** Board component. Props: puzzle, state, solved. Emits: see `BoardEmits`. */
   board: Component
   /** `day` is set for a daily, for games whose puzzles depend on the calendar and not only on the seed. */
   generate(seed: number, difficulty: Difficulty, day?: string): P
@@ -46,4 +46,6 @@ export interface BoardEmits<S> {
   checkpoint: []
   /** The player wasted a stroke, see `spill` in `ink.ts`. */
   spill: []
+  /** The board is solved, and the confetti should start from this element instead of the middle of the board. */
+  finale: [from: Element]
 }
