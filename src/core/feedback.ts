@@ -94,8 +94,9 @@ function play(notes: Note[]) {
 }
 
 /**
- * A deep explosion: a sine that drops from 170 to 38 Hz under a burst of darkening noise.
- * Phone speakers can't play the lowest part, so the sine is overdriven. That adds overtones they can play.
+ * An explosion in three layers: a bright crack that marks the hit, a low punch that falls from
+ * 320 to 42 Hz, and a roar of noise that starts open and darkens as it fades.
+ * Phone speakers can't play the lowest part, so the punch is overdriven. That adds overtones they can play.
  */
 function boom() {
   const graph = unmuted()
@@ -103,33 +104,40 @@ function boom() {
   const { ctx, out } = graph
   const now = ctx.currentTime
 
-  const body = ctx.createOscillator()
-  body.frequency.setValueAtTime(170, now)
-  body.frequency.exponentialRampToValueAtTime(38, now + 0.5)
+  const punch = ctx.createOscillator()
+  punch.frequency.setValueAtTime(320, now)
+  punch.frequency.exponentialRampToValueAtTime(85, now + 0.09)
+  punch.frequency.exponentialRampToValueAtTime(42, now + 0.6)
   const drive = ctx.createWaveShaper()
-  drive.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 3.5))
-  const bodyEnv = ctx.createGain()
-  bodyEnv.gain.setValueAtTime(0, now)
-  bodyEnv.gain.linearRampToValueAtTime(0.75, now + 0.006)
-  bodyEnv.gain.exponentialRampToValueAtTime(0.0001, now + 1.2)
-  body.connect(drive).connect(bodyEnv).connect(out)
-  body.start(now)
-  body.stop(now + 1.25)
+  drive.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 6))
+  const punchEnv = ctx.createGain()
+  punchEnv.gain.setValueAtTime(0, now)
+  punchEnv.gain.linearRampToValueAtTime(0.7, now + 0.003)
+  punchEnv.gain.exponentialRampToValueAtTime(0.0001, now + 1)
+  punch.connect(drive).connect(punchEnv).connect(out)
+  punch.start(now)
+  punch.stop(now + 1.05)
 
-  const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
-  const samples = buffer.getChannelData(0)
+  const noise = ctx.createBuffer(1, ctx.sampleRate * 1.2, ctx.sampleRate)
+  const samples = noise.getChannelData(0)
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
-  const blast = ctx.createBufferSource()
-  blast.buffer = buffer
-  const dark = ctx.createBiquadFilter()
-  dark.type = 'lowpass'
-  dark.frequency.setValueAtTime(1400, now)
-  dark.frequency.exponentialRampToValueAtTime(90, now + 0.8)
-  const blastEnv = ctx.createGain()
-  blastEnv.gain.setValueAtTime(0.5, now)
-  blastEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.95)
-  blast.connect(dark).connect(blastEnv).connect(out)
-  blast.start(now)
+
+  const burst = (type: BiquadFilterType, from: number, to: number, gain: number, decay: number) => {
+    const source = ctx.createBufferSource()
+    source.buffer = noise
+    const filter = ctx.createBiquadFilter()
+    filter.type = type
+    filter.frequency.setValueAtTime(from, now)
+    filter.frequency.exponentialRampToValueAtTime(to, now + decay)
+    const env = ctx.createGain()
+    env.gain.setValueAtTime(gain, now)
+    env.gain.exponentialRampToValueAtTime(0.0001, now + decay)
+    source.connect(filter).connect(env).connect(out)
+    source.start(now)
+    source.stop(now + decay)
+  }
+  burst('highpass', 2500, 1200, 0.6, 0.09)
+  burst('lowpass', 9000, 250, 0.6, 1.1)
 }
 
 /** Time a solved board lights up before the chord, the confetti and the kaboom land. */
