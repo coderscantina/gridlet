@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { StarIcon } from '@heroicons/vue/24/solid'
-import { usePreferredReducedMotion } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
 import { pointOnGrid } from '@/core/gridPointer'
+import { burst } from '@/core/particles'
 import type { BoardEmits, BoardProps } from '@/core/types'
-import { arrowKeys, colOf, rowOf, step, type Direction } from '@/lib/grid'
+import { arrowKeys, colOf, neighbor, rowOf, step, type Direction } from '@/lib/grid'
+import { prefersCalm } from '@/lib/motion'
 import type { GlidePuzzle } from './generator'
 import { replay, shortest, slide, type GlideState } from './rules'
 
@@ -20,10 +21,10 @@ const CELL_MS = 42
 /** Cells a finger moves before it counts as a swipe. */
 const SWIPE = 0.35
 
+const board = ref<HTMLElement>()
 const grid = ref<HTMLElement>()
 const puckEl = ref<HTMLElement>()
 const bodyEl = ref<HTMLElement>()
-const motion = usePreferredReducedMotion()
 /** Where the finger went down, and the way it points. */
 const swipe = ref<{ x: number; y: number; dir: Direction | null } | null>(null)
 
@@ -92,12 +93,80 @@ function move(dir: Direction) {
   emit('update:state', { moves: [...props.state.moves, dir] })
 }
 
-const still = () => motion.value === 'reduce'
-
 /** The puck leans into what blocks it. */
 function nudge(dir: Direction) {
   const [dr, dc] = step[dir]
-  if (!still()) bodyEl.value?.animate([{ translate: '0 0' }, { translate: `${dc * 14}% ${dr * 14}%` }, { translate: '0 0' }], 160)
+  if (!prefersCalm()) bodyEl.value?.animate([{ translate: '0 0' }, { translate: `${dc * 14}% ${dr * 14}%` }, { translate: '0 0' }], 160)
+}
+
+const part = (cell: number, dx = 0, dy = 0) => ({ x: (x(cell) + 0.5 + dx) / size.value, y: (y(cell) + 0.5 + dy) / size.value })
+const STAR = '#facc15'
+
+/** The puck throws sparks behind it, shatters the stars it passes, and slams into what stops it. A longer run hits harder. */
+function kickUp({ dir, path }: { dir: Direction; path: number[] }, fresh: Set<number>) {
+  const [dr, dc] = step[dir]
+  const back = Math.atan2(-dr, -dc)
+  const force = Math.min(1, path.length / 6)
+  path.forEach((cell, i) =>
+    setTimeout(
+      () => {
+        burst(grid.value, part(cell, -dc * 0.3, -dr * 0.3), {
+          shape: 'spark',
+          colors: ['--a', '--b', '#ffffff'],
+          count: 2 + Math.round((i / path.length) * 5),
+          size: [1.2, 2.6],
+          life: [180, 440],
+          speed: [60, 280],
+          angle: back,
+          spread: 1.1,
+          drag: 0.8,
+        })
+        if (fresh.has(cell))
+          burst(grid.value, part(cell), {
+            shape: 'star',
+            colors: [STAR, '#fff3b0'],
+            count: 14,
+            size: [5, 13],
+            life: [400, 900],
+            speed: [60, 340],
+            gravity: 420,
+            drag: 0.7,
+          })
+      },
+      (i + 1) * CELL_MS,
+    ),
+  )
+  setTimeout(() => {
+    if (!grid.value) return
+    const stop = path.at(-1)!
+    for (const side of [-1, 1])
+      burst(grid.value, part(stop, dc * 0.45, dr * 0.45), {
+        shape: 'drop',
+        colors: ['#8b8d96', '#c9cad0', '--a'],
+        count: 3 + Math.round(force * 8),
+        size: [2, 5],
+        life: [260, 600],
+        speed: [50, 130 + force * 190],
+        angle: back + side * 1.1,
+        spread: 0.9,
+        drag: 0.85,
+      })
+    const shift = `${dc * (1.5 + force * 4)}px ${dr * (1.5 + force * 4)}px`
+    board.value?.animate([{ translate: '0 0' }, { offset: 0.25, translate: shift }, { translate: '0 0' }], {
+      duration: 240,
+      easing: 'ease-out',
+    })
+    const wall = neighbor(size.value, stop, dir)
+    if (wall !== null)
+      grid.value.querySelector(`[data-cell="${wall}"]`)?.animate(
+        [
+          { translate: '0 0', filter: 'brightness(1.7)' },
+          { offset: 0.2, translate: `${dc * 9}% ${dr * 9}%`, filter: 'brightness(1.5)' },
+          { translate: '0 0', filter: 'brightness(1)' },
+        ],
+        { duration: 380, easing: 'cubic-bezier(0.3, 1.6, 0.5, 1)' },
+      )
+  }, path.length * CELL_MS)
 }
 
 /** Plays a slide from the cell it started on, also when the next swipe comes before the last one has finished. */
@@ -105,7 +174,7 @@ watch(
   () => props.state.moves,
   (now, was) => {
     const last = lastSlide.value
-    if (still() || !puckEl.value) return
+    if (prefersCalm() || !puckEl.value) return
     puckEl.value.getAnimations().forEach((animation) => animation.cancel())
     const from = last && now.length === was.length + 1 ? last.from : replay(props.puzzle, was).puck
     const to = run.value.puck
@@ -114,6 +183,8 @@ watch(
     const offset = `${(x(from) - x(to)) * 100}% ${(y(from) - y(to)) * 100}%`
     puckEl.value.animate([{ translate: offset }, { translate: '0 0' }], { duration: ms, easing: forward ? 'linear' : 'ease-out' })
     if (!forward) return
+    const before = replay(props.puzzle, was).collected
+    kickUp(last, new Set(last.path.filter((cell) => props.puzzle.stars.includes(cell) && !before.has(cell))))
     const flat = last.dir === 'left' || last.dir === 'right'
     bodyEl.value?.animate([{ scale: flat ? '0.78 1.14' : '1.14 0.78' }, { scale: '1 1' }], {
       duration: 260,
@@ -159,8 +230,15 @@ function onKey(e: KeyboardEvent) {
 
 watch(
   () => props.solved,
-  (now, was) => now && !was && feedback.solved(10, 0.05),
+  (now, was) => {
+    if (!now || was) return
+    feedback.solved(10, 0.05)
+    emit('finale', puckEl.value!)
+  },
+  { flush: 'post' },
 )
+/** On a solved board the stars light up again, one after the other as the wave reaches them. */
+const relit = (star: number) => props.solved && run.value.collected.has(star)
 </script>
 
 <template>
@@ -183,13 +261,14 @@ watch(
         <span
           v-for="i in puzzle.limit"
           :key="i"
-          class="h-1.5 w-2.5 rounded-full transition-colors duration-300"
-          :class="i > state.moves.length ? 'bg-(--a)' : 'bg-line'"
+          class="h-1.5 w-2.5 rounded-full transition duration-300 ease-[cubic-bezier(0.34,1.8,0.64,1)]"
+          :class="i > state.moves.length ? 'bg-(--a)' : 'scale-x-60 scale-y-75 bg-fg/15'"
         />
       </div>
     </div>
 
     <div
+      ref="board"
       class="relative w-full touch-none rounded-[1.75rem] bg-surface p-[3%] ring-1 ring-line transition-[box-shadow,filter] duration-700 group-focus-visible/board:ring-2 group-focus-visible/board:ring-fg/50"
       :class="[solved && 'shadow-[0_0_60px_-10px_var(--a)]', dry && 'saturate-15']"
     >
@@ -205,6 +284,7 @@ watch(
         <div class="absolute inset-0 transition-opacity duration-300" :class="stuck && 'opacity-35'">
           <div v-for="cell in cells" :key="cell" class="absolute p-[0.6%]" :style="at(cell)">
             <div
+              :data-cell="cell"
               class="size-full rounded-lg"
               :class="
                 puzzle.walls.includes(cell)
@@ -222,8 +302,12 @@ watch(
           <div v-for="star in puzzle.stars" :key="star" class="absolute grid place-items-center" :style="at(star)">
             <StarIcon
               class="col-start-1 row-start-1 size-[58%] transition duration-300 ease-out"
-              :class="run.collected.has(star) ? 'scale-75 text-line' : 'text-[#facc15] drop-shadow-[0_0_8px_rgb(250_204_21/0.45)]'"
-              :style="{ transitionDelay: `${reached(star)}ms` }"
+              :class="
+                run.collected.has(star) && !relit(star)
+                  ? 'scale-75 text-fg/20'
+                  : 'text-[#facc15] drop-shadow-[0_0_8px_rgb(250_204_21/0.45)]'
+              "
+              :style="{ transitionDelay: `${relit(star) ? 200 + (x(star) + y(star)) * 40 : reached(star)}ms` }"
             />
             <span
               v-if="run.collected.has(star)"

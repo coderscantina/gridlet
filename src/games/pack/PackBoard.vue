@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
 import { palette, shade } from '@/core/gridPointer'
+import { burst } from '@/core/particles'
 import type { BoardEmits, BoardProps } from '@/core/types'
 import { colOf, rowOf } from '@/lib/grid'
+import { animate, prefersCalm, pull } from '@/lib/motion'
 import { outline } from '@/lib/outline'
 import { largestSide, type PackPuzzle } from './generator'
 import { heightOf, landing, move, owners, widthOf, type PackState } from './rules'
@@ -28,6 +30,7 @@ const HEIGHT = TRAY_TOP + SLOT_HEIGHT * 2 + SLOT_GAP
 const LIFT = 0.4
 
 const root = ref<HTMLElement>()
+const board = ref<HTMLElement>()
 /** The held piece: where it is gripped, in cells from its corner, and where the pointer is, in cqw. */
 const drag = ref<{ piece: number; grip: { x: number; y: number }; x: number; y: number; moved: boolean } | null>(null)
 /** Stays on top while it flies to its place. */
@@ -111,6 +114,78 @@ function pieceAt(x: number, y: number): number | null {
   return slot === -1 || props.state.at[slot] !== null ? null : slot
 }
 
+/** The held piece swings with the hand, like something gripped at one point. In degrees. */
+const tilt = { value: 0, velocity: 0 }
+let swing = 0
+let stopSwinging: (() => void) | null = null
+function sway(dt: number) {
+  swing *= 0.0005 ** dt
+  const moving = pull(tilt, Math.max(-5, Math.min(5, swing)), dt, 260, 16)
+  root.value?.style.setProperty('--tilt', `${tilt.value.toFixed(2)}deg`)
+  if (moving || drag.value) return true
+  stopSwinging = null
+  return false
+}
+onBeforeUnmount(() => stopSwinging?.())
+
+const middleOf = (piece: number, spot: number) => ({
+  x: PAD + (colOf(spot, size.value) + shapes.value[piece]!.width / 2) * unit.value,
+  y: PAD + (rowOf(spot, size.value) + shapes.value[piece]!.height / 2) * unit.value,
+})
+
+/** Time a dropped piece takes to its place. The thud waits for it. */
+const DROP_MS = 130
+
+/** A piece drops into its place: it gives, its neighbours jolt, and dust flies from under its cells. */
+function thud(piece: number, to: number) {
+  if (prefersCalm()) return
+  const bodies = root.value!.querySelectorAll<SVGElement>('[data-piece]')
+  bodies[piece]?.animate(
+    [
+      { scale: 1, filter: 'brightness(1)' },
+      { offset: 0.3, scale: 0.93, filter: 'brightness(1.5)' },
+      { offset: 0.65, scale: 1.025, filter: 'brightness(1.1)' },
+      { scale: 1, filter: 'brightness(1)' },
+    ],
+    { duration: 360, delay: DROP_MS, easing: 'ease-out' },
+  )
+  const from = middleOf(piece, to)
+  props.state.at.forEach((spot, other) => {
+    if (spot === null || other === piece) return
+    const at = middleOf(other, spot)
+    const distance = Math.hypot(at.x - from.x, at.y - from.y)
+    const push = 42 / distance
+    const away = `${((at.x - from.x) / distance) * push}cqw ${((at.y - from.y) / distance) * push}cqw`
+    bodies[other]?.animate([{ translate: '0 0' }, { offset: 0.3, translate: away }, { translate: '0 0' }], {
+      duration: 300,
+      delay: DROP_MS + 40 + distance * 1.5,
+      easing: 'cubic-bezier(0.3, 1.5, 0.5, 1)',
+    })
+  })
+  setTimeout(() => {
+    for (const [r, c] of props.puzzle.pieces[piece]!)
+      burst(
+        root.value,
+        {
+          x: (PAD + (colOf(to, size.value) + c + 0.5) * unit.value) / 100,
+          y: (PAD + (rowOf(to, size.value) + r + 0.9) * unit.value) / HEIGHT,
+        },
+        {
+          shape: 'drop',
+          colors: [shapes.value[piece]!.color, '#f3f0ea'],
+          count: 4,
+          size: [1.5, 4],
+          life: [260, 560],
+          speed: [40, 190],
+          angle: -Math.PI / 2,
+          spread: 2.8,
+          gravity: 520,
+          drag: 0.6,
+        },
+      )
+  }, DROP_MS)
+}
+
 function onPointerDown(e: PointerEvent) {
   if (props.solved || !root.value || drag.value) return
   const { x, y } = pointIn(e)
@@ -126,6 +201,7 @@ function onPointerDown(e: PointerEvent) {
   drag.value = { piece, grip, x, y, moved: false }
   lastHeld.value = piece
   feedback.step(piece)
+  if (!prefersCalm()) stopSwinging ??= animate(sway)
 }
 
 function onPointerMove(e: PointerEvent) {
@@ -133,6 +209,7 @@ function onPointerMove(e: PointerEvent) {
   if (!d) return
   const { x, y } = pointIn(e)
   const moved = d.moved || Math.hypot(x - d.x, y - d.y) > 2
+  if (d.moved) swing += x - d.x
   if (moved) drag.value = { ...d, x, y, moved }
 }
 
@@ -145,8 +222,10 @@ watch(
 function put(piece: number, to: number | null) {
   emit('checkpoint')
   emit('update:state', move(props.state, piece, to))
-  if (to === null) feedback.back()
-  else feedback.place(props.state.at.filter((spot) => spot !== null).length)
+  if (to === null) return feedback.back()
+  feedback.place(props.state.at.filter((spot) => spot !== null).length, DROP_MS / 1000)
+  feedback.crash(0.1, DROP_MS / 1000)
+  thud(piece, to)
 }
 
 /** A tap takes a piece off the board. A drag puts it where the outline shows, or back where it came from. */
@@ -171,7 +250,11 @@ const cancel = () => (drag.value = null)
 
 watch(
   () => props.solved,
-  (now, was) => now && !was && feedback.solved(props.puzzle.pieces.length, 0.06),
+  (now, was) => {
+    if (!now || was) return
+    feedback.solved(props.puzzle.pieces.length, 0.06)
+    emit('finale', board.value!)
+  },
 )
 </script>
 
@@ -190,6 +273,7 @@ watch(
     @lostpointercapture="cancel"
   >
     <div
+      ref="board"
       class="absolute top-0 left-0 size-[100cqw] rounded-[1.75rem] bg-surface p-[3cqw] ring-1 ring-line transition-shadow duration-700"
       :class="solved && 'shadow-[0_0_60px_-10px_var(--a)]'"
     >
@@ -237,21 +321,39 @@ watch(
       class="pointer-events-none absolute top-0 left-0 origin-top-left"
       :class="[
         drag?.piece === i && drag.moved
-          ? 'z-20 transition-[scale] duration-100'
+          ? 'z-20 transition-[scale] duration-150 ease-[cubic-bezier(0.34,1.6,0.64,1)]'
           : 'transition-[translate,scale] duration-250 ease-[cubic-bezier(0.2,0.9,0.3,1.08)]',
         lastHeld === i && 'z-10',
       ]"
       :style="place(i)"
     >
       <svg
+        data-piece
         :viewBox="`0 0 ${shape.width} ${shape.height}`"
-        class="size-full overflow-visible transition-[filter] duration-200"
-        :class="[drag?.piece === i && drag.moved && 'drop-shadow-[0_14px_14px_rgb(0_0_0/0.55)]', dry && 'saturate-25']"
+        class="size-full overflow-visible transition-[filter,rotate] duration-200"
+        :class="[
+          drag?.piece === i && drag.moved && 'rotate-(--tilt) drop-shadow-[0_14px_14px_rgb(0_0_0/0.55)] transition-[filter]!',
+          dry && 'saturate-25',
+        ]"
         :style="{ animation: solved ? `wave 800ms ease ${i * 60}ms both` : undefined }"
       >
         <path :d="shape.path" :fill="shade(shape.color, 'var(--color-ink)', 0.18)" />
-        <path :d="shape.seams" stroke="var(--color-ink)" stroke-opacity="0.22" stroke-width="0.04" stroke-linecap="round" />
+        <path
+          :d="shape.seams"
+          stroke="var(--color-ink)"
+          stroke-width="0.04"
+          stroke-linecap="round"
+          class="transition-[stroke-opacity] duration-500"
+          :stroke-opacity="solved ? 0 : 0.22"
+        />
       </svg>
+    </div>
+    <div
+      v-if="solved"
+      class="pointer-events-none absolute top-0 left-0 z-20 size-[100cqw] overflow-hidden rounded-[1.75rem]"
+      aria-hidden="true"
+    >
+      <div class="absolute inset-y-0 -left-1/2 w-2/5 animate-glint bg-linear-to-r from-transparent via-white/45 to-transparent" />
     </div>
     <HapticSwitch />
   </div>

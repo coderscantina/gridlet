@@ -6,6 +6,7 @@ import BirdMark from '@/components/BirdMark.vue'
 import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
 import { palette, pointOnGrid, samples, shade } from '@/core/gridPointer'
+import { burst } from '@/core/particles'
 import type { BoardEmits, BoardProps } from '@/core/types'
 import { arrowKeys, colOf, neighbor, rowOf } from '@/lib/grid'
 import { outline } from '@/lib/outline'
@@ -18,6 +19,8 @@ const { t } = useI18n()
 
 /** Holding still this long marks a cell, for when dragging is too much for just one. */
 const HOLD_MS = 350
+/** When a landing bird touches its cell, see the `land` keyframes. */
+const TOUCHDOWN_MS = 200
 /** Cells a finger moves before a tap becomes a drag. */
 const DRAG = 0.3
 
@@ -52,11 +55,38 @@ const box = (cell: number) => ({
   height: `${100 / size.value}%`,
 })
 
+const part = (cell: number) => ({ x: (colOf(cell, size.value) + 0.5) / size.value, y: (rowOf(cell, size.value) + 0.5) / size.value })
+const feathers = (cell: number, count: number, up: boolean) =>
+  burst(grid.value, part(cell), {
+    shape: 'feather',
+    colors: [palette[props.puzzle.areas[cell]!]!, '#f3f0ea'],
+    count,
+    size: [2.5, 6],
+    life: [700, 1500],
+    speed: [40, 210],
+    ...(up && { angle: -Math.PI / 2, spread: 1.8 }),
+    gravity: 110,
+    drag: 0.9,
+  })
+
+/** Everyone turns to look at the last bird that came in. It looks at the middle itself. */
+const newest = computed(() => props.state.birds.at(-1))
+function looksLeft(bird: number) {
+  const to = bird === newest.value ? size.value / 2 - 0.5 : colOf(newest.value!, size.value)
+  return colOf(bird, size.value) > to
+}
+/** Cells ruled out by a new bird get their dots one after the other, from the bird outwards. */
+const dotDelay = (cell: number) =>
+  newest.value === undefined
+    ? 0
+    : Math.hypot(colOf(cell, size.value) - colOf(newest.value, size.value), rowOf(cell, size.value) - rowOf(newest.value, size.value)) * 45
+
 function toggleBird(cell: number) {
   scolding.value = []
   if (props.state.birds.includes(cell)) {
     emit('checkpoint')
     feedback.back()
+    feathers(cell, 7, true)
     emit('update:state', { ...props.state, birds: props.state.birds.filter((bird) => bird !== cell) })
     return
   }
@@ -69,6 +99,7 @@ function toggleBird(cell: number) {
   emit('checkpoint')
   feedback.place(props.state.birds.length)
   emit('update:state', perch(props.puzzle, props.state, cell))
+  setTimeout(() => feathers(cell, 9, false), TOUCHDOWN_MS)
 }
 
 /** The running gesture. It is a tap until `erase` is set, which starts marking or erasing. */
@@ -161,7 +192,11 @@ function onKey(e: KeyboardEvent) {
 
 watch(
   () => props.solved,
-  (now, was) => now && !was && feedback.solved(size.value, 0.07),
+  (now, was) => {
+    if (!now || was) return
+    feedback.solved(size.value, 0.07)
+    for (const bird of props.state.birds) setTimeout(() => feathers(bird, 12, true), 250 + rowOf(bird, size.value) * 60)
+  },
 )
 </script>
 
@@ -214,6 +249,7 @@ watch(
             r="0.055"
             class="fill-fg transition-opacity duration-300"
             :class="taken.has(cell) && !state.birds.includes(cell) ? 'opacity-35' : 'opacity-0'"
+            :style="{ transitionDelay: `${dotDelay(cell)}ms` }"
           />
         </template>
         <rect
@@ -229,7 +265,16 @@ watch(
         />
       </svg>
 
-      <TransitionGroup leave-active-class="transition duration-200 ease-in" leave-to-class="-translate-y-1/2 opacity-0">
+      <span
+        v-for="bird in state.birds"
+        :key="`r${bird}`"
+        class="pointer-events-none absolute animate-shockwave rounded-full [animation-delay:200ms] [--reach:1.7]"
+        :style="{ ...box(bird), boxShadow: `inset 0 0 0 2px ${palette[puzzle.areas[bird]!]}` }"
+      />
+      <TransitionGroup
+        leave-active-class="transition duration-350 ease-in"
+        leave-to-class="-translate-y-[160%] rotate-12 scale-75 opacity-0"
+      >
         <div v-for="bird in state.birds" :key="bird" class="pointer-events-none absolute grid place-items-center" :style="box(bird)">
           <div class="size-[82%] animate-land" :style="{ color: palette[puzzle.areas[bird]!] }">
             <div
@@ -239,8 +284,8 @@ watch(
               @animationend="scolding = []"
             >
               <BirdMark
-                class="size-full drop-shadow-[0_3px_3px_rgb(0_0_0/0.35)]"
-                :class="colOf(bird, size) >= size / 2 && '-scale-x-100'"
+                class="size-full drop-shadow-[0_3px_3px_rgb(0_0_0/0.35)] transition-transform delay-150 duration-200"
+                :class="looksLeft(bird) && '-scale-x-100'"
               />
             </div>
           </div>

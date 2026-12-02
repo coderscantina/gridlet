@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { KeyIcon } from '@heroicons/vue/16/solid'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
 import { advance, mix, palette, pointOnGrid, samples, type Track } from '@/core/gridPointer'
+import { burst } from '@/core/particles'
 import type { BoardEmits, BoardProps } from '@/core/types'
 import { colOf, neighbors, rowOf } from '@/lib/grid'
+import { prefersCalm } from '@/lib/motion'
 import type { WeavePuzzle } from './generator'
 import { extend, match, read, type WeaveState } from './rules'
 
@@ -14,11 +16,14 @@ const props = defineProps<BoardProps<WeavePuzzle, WeaveState>>()
 const emit = defineEmits<BoardEmits<WeaveState>>()
 const { t } = useI18n()
 
+const clue = ref<HTMLElement>()
 const grid = ref<HTMLElement>()
 const trace = ref<number[]>([])
 const moved = ref(false)
 const shaking = ref(false)
 const fresh = ref<number | null>(null)
+/** The last trace that was no word. It turns red and fades. */
+const missed = shallowRef<number[] | null>(null)
 const pointer = ref<{ x: number; y: number } | null>(null)
 
 const rows = computed(() => props.puzzle.rows)
@@ -68,7 +73,7 @@ const tail = computed(() => {
 function letterStyle(cell: number) {
   if (props.solved) return { animation: `wave 700ms ease ${(rowOf(cell, cols.value) + colOf(cell, cols.value)) * 70}ms both` }
   const k = landing.value.get(cell)
-  if (k !== undefined) return { animation: `wave 520ms ease ${k * 55}ms both` }
+  if (k !== undefined) return { animation: `wave 520ms ease ${k * 55}ms both`, transitionDelay: `${(k / landing.value.size) * 200}ms` }
   if (trace.value.includes(cell)) return { transform: 'scale(1.18)' }
   return undefined
 }
@@ -96,6 +101,55 @@ const slots = computed(() =>
 const hintedStarts = computed(() =>
   props.state.hinted.filter((i) => !props.state.found.some((f) => f.word === i)).map((i) => props.puzzle.words[i]!.cells[0]!),
 )
+
+/** Letters of a found word fly to their slots, one after the other. The slots wait for them. */
+const FLIGHT_MS = 460
+const FLIGHT_GAP_MS = 50
+const arrival = (word: number, k: number) => (fresh.value === word ? FLIGHT_MS + k * FLIGHT_GAP_MS : 0)
+
+const part = (cell: number) => ({ x: x(cell) / cols.value, y: y(cell) / rows.value })
+
+async function deliver(word: number, path: number[]) {
+  const sparks = { shape: 'star', life: [350, 800], drag: 0.8, gravity: 160 } as const
+  const { key } = props.puzzle.words[word]!
+  const colors = key ? ['--a', '--b', '#ffffff'] : [colorOf(word), '#ffffff']
+  path.forEach((cell, k) =>
+    setTimeout(
+      () => burst(grid.value, part(cell), { ...sparks, colors, count: key ? 8 : 4, size: [4, 10], speed: [40, key ? 260 : 170] }),
+      k * 55,
+    ),
+  )
+  if (prefersCalm()) return
+  await nextTick()
+  const box = grid.value?.getBoundingClientRect()
+  if (!box) return
+  path.forEach((cell, k) => {
+    const slot = clue.value?.querySelector(`[data-slot="${word}-${k}"]`)
+    if (!slot) return
+    const to = slot.getBoundingClientRect()
+    const from = { x: box.left + part(cell).x * box.width, y: box.top + part(cell).y * box.height }
+    const [dx, dy] = [to.left + to.width / 2 - from.x, to.top + to.height / 2 - from.y]
+    const letter = document.createElement('span')
+    letter.textContent = props.puzzle.letters[cell]!
+    letter.className = 'pointer-events-none fixed z-30 font-display leading-none font-extrabold text-fg'
+    const size = (box.width / cols.value) * 0.44
+    Object.assign(letter.style, { left: `${from.x}px`, top: `${from.y}px`, fontSize: `${size}px`, translate: '-50% -50%' })
+    letter.setAttribute('aria-hidden', 'true')
+    document.body.append(letter)
+    letter.animate(
+      [
+        { transform: 'none', opacity: 0 },
+        { offset: 0.12, transform: 'translateY(-6px) scale(1.35)', opacity: 1 },
+        { offset: 0.5, transform: `translate(${dx * 0.3 + (k % 2 ? 14 : -14)}px, ${dy * 0.45}px) scale(1.15)`, opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${(to.width * 0.55) / size})`, opacity: 1 },
+      ],
+      { duration: FLIGHT_MS, delay: k * FLIGHT_GAP_MS, easing: 'ease-in', fill: 'backwards' },
+    ).onfinish = () => {
+      letter.remove()
+      burst(slot, { x: 0.5, y: 0.5 }, { ...sparks, colors, count: 3, size: [3, 6], speed: [30, 110] })
+    }
+  })
+}
 
 const isBlank = (cell: number) => !props.puzzle.letters[cell]
 let track: Track | null = null
@@ -166,6 +220,7 @@ function finish() {
   if (!result) {
     if (path.length > 2) {
       emit('spill')
+      missed.value = path
       shaking.value = true
       feedback.error()
     }
@@ -175,6 +230,7 @@ function finish() {
   fresh.value = result.word
   feedback.sweep(result.cells.length, 0.055, props.state.found.length * 2)
   emit('update:state', { ...props.state, found: [...props.state.found, result] })
+  void deliver(result.word, result.cells)
 }
 
 watch(
@@ -185,7 +241,7 @@ watch(
 
 <template>
   <div class="flex size-full flex-col gap-3 transition-[filter] duration-700 sm:gap-4" :class="dry && 'saturate-15'">
-    <div class="shrink-0 rounded-2xl bg-surface p-3 ring-1 ring-line short:px-3 short:py-2 sm:p-4">
+    <div ref="clue" class="shrink-0 rounded-2xl bg-surface p-3 ring-1 ring-line short:px-3 short:py-2 sm:p-4">
       <p class="text-xs font-semibold text-muted short:sr-only">{{ t('games.weave.clue') }}</p>
       <p class="font-display text-lg font-bold short:text-base sm:text-xl">{{ puzzle.theme }}</p>
       <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-1.5 short:mt-1 short:gap-x-2 short:gap-y-1 sm:mt-3 sm:gap-x-4 sm:gap-y-2">
@@ -199,11 +255,14 @@ watch(
           <span
             v-for="(letter, k) in slot.letters"
             :key="k"
-            class="grid size-5 place-items-center rounded-md font-display text-xs font-bold transition-all duration-300 short:size-4 short:rounded-sm short:text-[0.625rem] sm:size-6 sm:text-sm"
+            :data-slot="`${slot.i}-${k}`"
+            class="grid size-5 place-items-center rounded-md font-display text-xs font-bold transition-all duration-200 short:size-4 short:rounded-sm short:text-[0.625rem] sm:size-6 sm:text-sm"
             :class="slot.found ? 'text-ink' : ['bg-raised text-fg ring-1', slot.key ? 'ring-(--a)/60' : 'ring-line']"
-            :style="slot.found ? { background: slotColor(slot, k), transitionDelay: `${k * 40}ms` } : undefined"
+            :style="slot.found ? { background: slotColor(slot, k), transitionDelay: `${arrival(slot.i, k)}ms` } : undefined"
           >
-            {{ letter }}
+            <span v-if="letter" :key="String(slot.found)" class="animate-pop" :style="{ animationDelay: `${arrival(slot.i, k)}ms` }">
+              {{ letter }}
+            </span>
           </span>
         </li>
       </ul>
@@ -287,6 +346,18 @@ watch(
               pathLength="1"
               stroke-dasharray="1"
               :class="fresh === f.word ? 'animate-[draw_260ms_ease-out_forwards]' : ''"
+            />
+            <polyline
+              v-if="missed"
+              :key="missed.join('.')"
+              :points="points(missed)"
+              fill="none"
+              stroke="var(--color-danger)"
+              stroke-width="0.62"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="animate-cool [--glow:0.9] [animation-duration:600ms]"
+              @animationend.stop="missed = null"
             />
             <polyline
               v-if="trace.length && !owner.has(trace[0]!)"
