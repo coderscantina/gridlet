@@ -8,9 +8,10 @@ Parameters:
   CertificateArn:
     Type: String
     Description: ACM certificate for Domain, in us-east-1.
-  GitHubRepo:
+  GitHubSubject:
     Type: String
-    Default: coderscantina/gridlet
+    Description: OIDC subject prefix of the repo. GitHub uses immutable subjects with owner and repo IDs (gh api repos/<repo>/actions/oidc/customization/sub).
+    Default: repo:coderscantina@58169749/gridlet@1480043402
   OidcProviderArn:
     Type: String
     Description: The account's existing token.actions.githubusercontent.com provider.
@@ -97,7 +98,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub 'repo:${GitHubRepo}:ref:refs/heads/main'
+                token.actions.githubusercontent.com:sub: !Sub '${GitHubSubject}:ref:refs/heads/main'
       Policies:
         - PolicyName: deploy-site
           PolicyDocument:
