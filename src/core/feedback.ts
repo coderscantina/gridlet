@@ -4,9 +4,18 @@ import { useSettings } from './settings'
 let ctx: AudioContext | null = null
 let master: GainNode | null = null
 
+declare global {
+  interface Navigator {
+    /** Safari only. */
+    readonly audioSession?: { type: 'auto' | 'ambient' | 'playback' }
+  }
+}
+
 /** Master bus with a short, quiet echo, so quick runs of notes blend instead of clicking. */
 function audio() {
   if (!ctx) {
+    // Safari's default for Web Audio is "ambient", which the iPhone's silent mode mutes.
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'
     ctx = new AudioContext()
     master = ctx.createGain()
     master.gain.value = 0.55
@@ -21,9 +30,17 @@ function audio() {
     echo.connect(feedbackGain).connect(echo)
     echo.connect(wet).connect(ctx.destination)
   }
-  if (ctx.state === 'suspended') void ctx.resume()
+  // Not only "suspended": iOS leaves the context "interrupted" after a call or an app switch.
+  if (ctx.state !== 'running') void ctx.resume()
   return { ctx, out: master! }
 }
+
+/**
+ * iOS only starts audio once a touch has ended, not on the pointerdown and pointermove that play
+ * most notes, so every finished tap or key press gets the context running for the next ones.
+ */
+for (const type of ['touchend', 'click', 'keydown'])
+  window.addEventListener(type, () => useSettings().value.sound && audio(), { capture: true, passive: true })
 
 interface Note {
   freq: number
@@ -38,6 +55,8 @@ interface Note {
 function play(notes: Note[]) {
   if (!useSettings().value.sound) return
   const { ctx, out } = audio()
+  // Notes queued on a blocked context would all sound at once when it starts.
+  if (ctx.state !== 'running' && !navigator.userActivation.isActive) return
   const now = ctx.currentTime
   for (const { freq, at = 0, duration = 0.22, gain = 0.14, voice = 'mallet' } of notes) {
     const start = now + at
