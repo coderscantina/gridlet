@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onKeyStroke, useEventListener } from '@vueuse/core'
+import { onKeyStroke, useDocumentVisibility, useEventListener } from '@vueuse/core'
 import { ArrowPathIcon, ArrowUturnLeftIcon, ArrowsRightLeftIcon, LightBulbIcon } from '@heroicons/vue/20/solid'
 import { ChevronLeftIcon, QuestionMarkCircleIcon } from '@heroicons/vue/24/outline'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
@@ -13,8 +13,10 @@ import WinDialog from '@/components/WinDialog.vue'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { dailyDifficulty, dailySeed } from '@/core/daily'
+import { tuneTo } from '@/core/audio'
 import { feedback, WAVE_MS } from '@/core/feedback'
 import { draw, drawHint, dropsOf, freshInk, goBack, inkReserve, inkSpent, spill, type Ink } from '@/core/ink'
+import { startMusic } from '@/core/music'
 import { useOutbox } from '@/core/outbox'
 import { useProgress, type WinOutcome } from '@/core/progress'
 import { celebrate } from '@/core/particles'
@@ -168,6 +170,11 @@ onKeyStroke(['z', 'Z'], (e) => {
 })
 onKeyStroke(['h', 'H'], (e) => !e.metaKey && !e.ctrlKey && hint())
 onKeyStroke(['n', 'N'], (e) => !isDaily && !e.metaKey && !e.ctrlKey && newPuzzle())
+
+tuneTo(entry.id)
+const visibility = useDocumentVisibility()
+const musicOn = computed(() => settings.value.sound && settings.value.music && !solved.value && visibility.value === 'visible')
+watch(musicOn, (on, _, onCleanup) => on && onCleanup(startMusic(() => fraction.value)), { immediate: true })
 
 useEventListener('pagehide', persist)
 onBeforeUnmount(persist)

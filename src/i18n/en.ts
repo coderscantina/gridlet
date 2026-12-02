@@ -5,7 +5,7 @@ export default {
   },
   common: {
     close: 'Close',
-    sound: 'Sound',
+    soundMode: { sound: 'Sound on', music: 'Sound and music on', off: 'Sound off' },
     vibration: 'Vibration',
     language: 'Language',
     retry: 'Try again',

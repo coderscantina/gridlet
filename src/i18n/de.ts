@@ -7,7 +7,7 @@ export default {
   },
   common: {
     close: 'Schließen',
-    sound: 'Ton',
+    soundMode: { sound: 'Ton an', music: 'Ton und Musik an', off: 'Ton aus' },
     vibration: 'Vibration',
     language: 'Sprache',
     retry: 'Noch mal',

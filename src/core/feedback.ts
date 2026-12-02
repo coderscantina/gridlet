@@ -1,109 +1,6 @@
+import { play, scale, type Note } from './audio'
 import { haptic, type Pattern } from './haptics'
-import { useSettings } from './settings'
-
-let ctx: AudioContext | null = null
-let master: GainNode | null = null
-
-declare global {
-  interface Navigator {
-    /** Safari only. */
-    readonly audioSession?: { type: 'auto' | 'ambient' | 'playback' }
-  }
-}
-
-/** Master bus with a short, quiet echo, so quick runs of notes blend instead of clicking. */
-function audio() {
-  if (!ctx) {
-    // Safari's default for Web Audio is "ambient", which the iPhone's silent mode mutes.
-    if (navigator.audioSession) navigator.audioSession.type = 'playback'
-    ctx = new AudioContext()
-    master = ctx.createGain()
-    master.gain.value = 0.55
-    const echo = ctx.createDelay()
-    echo.delayTime.value = 0.12
-    const feedbackGain = ctx.createGain()
-    feedbackGain.gain.value = 0.2
-    const wet = ctx.createGain()
-    wet.gain.value = 0.16
-    master.connect(ctx.destination)
-    master.connect(echo)
-    echo.connect(feedbackGain).connect(echo)
-    echo.connect(wet).connect(ctx.destination)
-  }
-  // Not only "suspended": iOS leaves the context "interrupted" after a call or an app switch.
-  if (ctx.state !== 'running') void ctx.resume()
-  return { ctx, out: master! }
-}
-
-/**
- * iOS only starts audio once a touch has ended, not on the pointerdown and pointermove that play
- * most notes, so every finished tap or key press gets the context running for the next ones.
- */
-for (const type of ['touchend', 'click', 'keydown'])
-  window.addEventListener(type, () => useSettings().value.sound && audio(), { capture: true, passive: true })
-
-interface Note {
-  freq: number
-  /** Slides to this frequency over the note. */
-  to?: number
-  /** Seconds from now. */
-  at?: number
-  duration?: number
-  gain?: number
-  /** Mallet adds a bright, fast-decaying overtone to a soft sine; square is for errors; noise hisses up to `freq`. */
-  voice?: 'mallet' | 'square' | 'noise'
-}
-
-let hiss: AudioBuffer | null = null
-function noise(ctx: AudioContext) {
-  if (!hiss) {
-    hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
-    const samples = hiss.getChannelData(0)
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
-  }
-  const source = ctx.createBufferSource()
-  source.buffer = hiss
-  source.loop = true
-  return source
-}
-
-function play(notes: Note[]) {
-  if (!useSettings().value.sound) return
-  const { ctx, out } = audio()
-  // Notes queued on a blocked context would all sound at once when it starts.
-  if (ctx.state !== 'running' && !navigator.userActivation.isActive) return
-  const now = ctx.currentTime
-  for (const { freq, to, at = 0, duration = 0.22, gain = 0.14, voice = 'mallet' } of notes) {
-    const start = now + at
-    const partials =
-      voice === 'mallet'
-        ? [
-            { ratio: 1, level: 1, decay: duration, type: 'sine' as const },
-            { ratio: 4, level: 0.22, decay: 0.05, type: 'sine' as const },
-          ]
-        : [{ ratio: 1, level: 1, decay: duration, type: 'square' as const }]
-    const tone = ctx.createBiquadFilter()
-    tone.type = 'lowpass'
-    tone.frequency.value = voice === 'mallet' ? 5200 : voice === 'noise' ? freq : 900
-    if (voice === 'noise' && to) tone.frequency.setValueAtTime(freq, start).exponentialRampToValueAtTime(to, start + duration)
-    tone.connect(out)
-    for (const p of partials) {
-      const osc = voice === 'noise' ? noise(ctx) : ctx.createOscillator()
-      const env = ctx.createGain()
-      if (osc instanceof OscillatorNode) {
-        osc.type = p.type
-        osc.frequency.setValueAtTime(freq * p.ratio, start)
-        if (to) osc.frequency.exponentialRampToValueAtTime(to * p.ratio, start + p.decay)
-      }
-      env.gain.setValueAtTime(0, start)
-      env.gain.linearRampToValueAtTime(gain * p.level, start + 0.004)
-      env.gain.exponentialRampToValueAtTime(0.0001, start + p.decay)
-      osc.connect(env).connect(tone)
-      osc.start(start)
-      osc.stop(start + p.decay + 0.02)
-    }
-  }
-}
+import type { GameId } from './registry'
 
 /** Time a solved board lights up before the chord, the confetti and the kaboom land. */
 export const WAVE_MS = 750
@@ -124,14 +21,18 @@ const buzz = {
   kaboom: [260, 30, 110, 40, 70, 55, 45, 70, 28, 90, 16],
 } satisfies Record<string, Pattern>
 
-const PENTATONIC = [0, 2, 4, 7, 9]
+/** From the first part of the finale to its chord. */
+export const FINALE_MS = 1400
 
-/** Major pentatonic, climbing with every step and wrapping after three octaves. */
-function scale(step: number) {
-  const i = ((step % 15) + 15) % 15
-  const semis = PENTATONIC[i % 5]! + 12 * Math.floor(i / 5)
-  return 261.63 * 2 ** (semis / 12)
-}
+/** Five notes that belong to Gridlet: three steps up, one back, and home on top. */
+const melody = ({ at = 0, ...note }: Partial<Note> = {}): Note[] =>
+  [
+    [3, 0],
+    [5, 0.13],
+    [7, 0.26],
+    [6, 0.45],
+    [10, 0.62],
+  ].map(([step, after]) => ({ freq: scale(step!), at: at + after!, duration: after === 0.62 ? 1.2 : 0.45, gain: 0.12, ...note }))
 
 /** A rising run of `count` notes, thinned out to 24. Returns the seconds between notes. */
 function playRun(count: number, interval: number, from = 0) {
@@ -148,7 +49,7 @@ export const feedback = {
     if (!at) haptic(buzz.step)
   },
   back() {
-    play([{ freq: 196, duration: 0.07, gain: 0.05 }])
+    play([{ freq: 196, duration: 0.07, gain: 0.05, voice: 'mallet' }])
     haptic(buzz.back)
   },
   checkpoint(i: number, at = 0) {
@@ -170,14 +71,14 @@ export const feedback = {
   },
   /** The finger runs into something that won't give way. Softer than `error`, since nothing went wrong. */
   bump() {
-    play([{ freq: 110, duration: 0.11, gain: 0.2 }])
+    play([{ freq: 110, duration: 0.11, gain: 0.2, voice: 'mallet' }])
     haptic(buzz.bump)
   },
   /** Pushing on against a `bump` got through. */
   breakThrough() {
     play([
-      { freq: 110, duration: 0.14, gain: 0.2 },
-      { freq: 165, at: 0.05, duration: 0.2, gain: 0.16 },
+      { freq: 110, duration: 0.14, gain: 0.2, voice: 'mallet' },
+      { freq: 165, at: 0.05, duration: 0.2, gain: 0.16, voice: 'mallet' },
     ])
     haptic(buzz.breakThrough)
   },
@@ -186,8 +87,8 @@ export const feedback = {
     const end = Math.max(0, arrivals.at(-1)!)
     const force = Math.min(1, arrivals.length / 6)
     play([
-      { freq: 240, to: 420 + force * 260, duration: end + 0.06, gain: 0.035 },
-      { freq: 170, to: 70, at: end, duration: 0.13 + force * 0.05, gain: 0.16 + force * 0.08 },
+      { freq: 240, to: 420 + force * 260, duration: end + 0.06, gain: 0.035, voice: 'mallet' },
+      { freq: 170, to: 70, at: end, duration: 0.13 + force * 0.05, gain: 0.16 + force * 0.08, voice: 'mallet' },
       { freq: 900, to: 220, at: end, duration: 0.08, gain: 0.03 + force * 0.04, voice: 'noise' },
       ...pickups.flatMap((cell, k) => {
         const freq = scale(from + k + 5)
@@ -234,38 +135,39 @@ export const feedback = {
         at: 0.2 + k * 0.08,
         duration: 0.13,
         gain: 0.07,
+        voice: 'mallet' as const,
       })),
     )
   },
   /** Two things ran into each other, harder with every step. Played under the note that goes with it. */
   crash(force: number, at = 0) {
     play([
-      { freq: 150, to: 48, at, duration: 0.16 + force * 0.1, gain: 0.14 + force * 0.12 },
+      { freq: 150, to: 48, at, duration: 0.16 + force * 0.1, gain: 0.14 + force * 0.12, voice: 'mallet' },
       { freq: 2600, to: 300, at, duration: 0.07 + force * 0.08, gain: 0.05 + force * 0.05, voice: 'noise' },
     ])
   },
   /** Plays under `win`, which brings the vibration. */
   boom() {
     play([
-      { freq: 130, to: 28, duration: 0.9, gain: 0.5 },
+      { freq: 130, to: 28, duration: 0.9, gain: 0.5, voice: 'mallet' },
       { freq: 5200, to: 90, duration: 0.8, gain: 0.3, voice: 'noise' },
     ])
   },
   /** Something is squeezed out of something else, higher every time. No vibration, they come too fast. */
   plop(i: number) {
     const freq = 190 * 1.045 ** i
-    play([{ freq, to: freq * 2.4, duration: 0.09, gain: 0.13 }])
+    play([{ freq, to: freq * 2.4, duration: 0.09, gain: 0.13, voice: 'mallet' }])
   },
   /** A wooden piece falls on something. */
   clack(force: number) {
-    play([{ freq: 520 + Math.random() * 500, to: 240, duration: 0.05, gain: 0.02 + force * 0.07 }])
+    play([{ freq: 520 + Math.random() * 500, to: 240, duration: 0.05, gain: 0.02 + force * 0.07, voice: 'mallet' }])
   },
   /** Two quick peeps, every bird at its own pitch. */
   chirp(i: number, at = 0) {
     const freq = scale(i) * 4
     play([
-      { freq: freq * 0.8, to: freq * 1.15, at, duration: 0.07, gain: 0.05 },
-      { freq, to: freq * 1.35, at: at + 0.08, duration: 0.1, gain: 0.06 },
+      { freq: freq * 0.8, to: freq * 1.15, at, duration: 0.07, gain: 0.05, voice: 'mallet' },
+      { freq, to: freq * 1.35, at: at + 0.08, duration: 0.1, gain: 0.06, voice: 'mallet' },
     ])
   },
   /** An annoyed bird. Played with `bump`, which brings the vibration. */
@@ -288,7 +190,26 @@ export const feedback = {
   },
   win() {
     const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568]
-    play(chord.map((freq, i) => ({ freq, at: i * 0.06, duration: 1.1, gain: 0.1 })))
+    play([...chord.map((freq, i) => ({ freq, at: i * 0.06, duration: 1.1, gain: 0.1 })), ...melody({ at: 0.7, gain: 0.07 })])
     haptic(buzz.kaboom)
+  },
+  /** Gridlet's own melody, on the instrument of the game. */
+  melody: () => play(melody()),
+  /** The day is complete: every game plays its part of the melody in turn, then all of them land on one chord. */
+  finale(games: GameId[]) {
+    const turn = FINALE_MS / 1000 / games.length
+    const parts = games.flatMap((voice, i) =>
+      [0, 1, 2].map((k) => ({ freq: scale(i + k * 2), at: (i + k / 3) * turn, duration: 0.5, gain: 0.1, voice })),
+    )
+    const chord = [0, 2, 5, 7, 8, 10, 12].map((step, i) => ({
+      freq: scale(step),
+      at: FINALE_MS / 1000,
+      duration: 1.8,
+      gain: 0.1,
+      voice: games[i % games.length]!,
+    }))
+    play([...parts, ...chord, ...melody({ at: FINALE_MS / 1000 + 0.5, gain: 0.1, voice: 'fuse' })])
+    setTimeout(() => haptic(buzz.buildUp), FINALE_MS - WAVE_MS)
+    setTimeout(() => haptic(buzz.kaboom), FINALE_MS)
   },
 }

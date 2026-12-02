@@ -3,6 +3,8 @@ import type { Difficulty } from './types'
 
 export interface Settings {
   sound: boolean
+  /** Quiet music while solving. Only plays with `sound`. */
+  music: boolean
   haptics: boolean
   locale: string
   trainDifficulty: Difficulty
@@ -13,7 +15,14 @@ export interface Settings {
 export const useSettings = createGlobalState(() =>
   useStorage<Settings>(
     'gridlet:settings',
-    { sound: true, haptics: true, locale: navigator.language.startsWith('de') ? 'de' : 'en', trainDifficulty: 'medium', seenRules: [] },
+    {
+      sound: true,
+      music: false,
+      haptics: true,
+      locale: navigator.language.startsWith('de') ? 'de' : 'en',
+      trainDifficulty: 'medium',
+      seenRules: [],
+    },
     localStorage,
     { mergeDefaults: true },
   ),
