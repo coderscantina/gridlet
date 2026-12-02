@@ -3,14 +3,15 @@ import { useTimeoutFn } from '@vueuse/core'
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
+import JellyBox from '@/components/JellyBox.vue'
+import JellyGloss from '@/components/JellyGloss.vue'
 import { feedback } from '@/core/feedback'
 import { mix, palette, pointOnGrid, shade } from '@/core/gridPointer'
 import { burst } from '@/core/particles'
 import type { BoardEmits, BoardProps } from '@/core/types'
+import { droplet, type Bulge, type Jelly, type Side } from '@/lib/jelly'
 import { prefersCalm } from '@/lib/motion'
 import { contains, overlaps, type PlotsPuzzle, type Rect, type Shape } from './generator'
-import { droplet, type Bulge, type Jelly, type Side } from './jelly'
-import JellyPlot from './JellyPlot.vue'
 import { clueOf, fits, place, reach, rectBetween, type PlotsState } from './rules'
 
 const props = defineProps<BoardProps<PlotsPuzzle, PlotsState>>()
@@ -305,17 +306,10 @@ watch(
           >
             <rect width="0.24" height="0.12" :fill="colorOf(i)" fill-opacity="0.45" />
           </pattern>
-          <linearGradient id="plots-gloss" x1="0" y1="0" x2="0" y2="1">
-            <stop stop-color="#fff" stop-opacity="0.2" />
-            <stop offset="0.5" stop-color="#fff" stop-opacity="0" />
-          </linearGradient>
-          <linearGradient id="plots-rim" x1="0" y1="0" x2="0" y2="1">
-            <stop stop-color="#fff" stop-opacity="0.55" />
-            <stop offset="0.35" stop-color="#fff" stop-opacity="0" />
-          </linearGradient>
         </defs>
+        <JellyGloss />
         <TransitionGroup tag="g" :css="false" @leave="withdraw">
-          <JellyPlot
+          <JellyBox
             v-for="(view, i) in placed"
             :key="view.key"
             :data-last="i === placed.length - 1 || undefined"
@@ -329,7 +323,7 @@ watch(
             :style="{ transformOrigin: `${rootOf(view).x}px ${rootOf(view).y}px` }"
           />
         </TransitionGroup>
-        <JellyPlot
+        <JellyBox
           v-if="preview && moved"
           ref="sketch"
           v-bind="previewSurface(preview)"

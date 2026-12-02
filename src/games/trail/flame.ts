@@ -1,4 +1,4 @@
-import type { Point } from './routing'
+import { closed, type Point } from '@/lib/curve'
 
 /** One sheet of the flame. The sheets lie on top of each other, hotter and smaller towards the middle. */
 export interface Sheet {
@@ -63,14 +63,6 @@ export function spine(line: readonly Point[], length: number, tongue: number, ti
     points.push({ x, y })
   }
   return points
-}
-
-const n = (v: number) => Math.round(v * 1000) / 1000
-
-/** Smooth closed curve around `points`, through the middles between them. */
-function closed(points: Point[]) {
-  const middle = (a: Point, b: Point) => `${n((a.x + b.x) / 2)} ${n((a.y + b.y) / 2)}`
-  return `M${middle(points.at(-1)!, points[0]!)}${points.map((p, i) => `Q${n(p.x)} ${n(p.y)} ${middle(p, points[(i + 1) % points.length]!)}`).join('')}Z`
 }
 
 /** Outline of one sheet: round at the head, licking along its sides, and pointed at the tip. */

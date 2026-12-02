@@ -1,10 +1,10 @@
-import type { Spring } from '@/lib/motion'
+import type { Spring } from './motion'
 
 export const sides = ['top', 'right', 'bottom', 'left'] as const
 export type Side = (typeof sides)[number]
 export type Bulge = Partial<Record<Side, number>>
 
-/** The moving shape of a plot: where its edges are, and how far the middle of each is bent out. */
+/** The moving shape of a box: where its edges are, and how far the middle of each is bent out. */
 export interface Jelly {
   edges: Record<Side, Spring>
   bends: Record<Side, Spring>

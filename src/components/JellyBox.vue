@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, shallowRef, watch } from 'vue'
+import { jellyPath, sides, type Bulge, type Jelly, type Side } from '@/lib/jelly'
 import { animate, prefersCalm, pull, type Spring } from '@/lib/motion'
-import { jellyPath, sides, type Bulge, type Jelly, type Side } from './jelly'
 
 /**
- * A plot made of jelly, in board cells. Each edge is on a spring of its own and bends the way it moves,
+ * A box made of jelly, in board cells. Each edge is on a spring of its own and bends the way it moves,
  * so the shape bulges ahead, thins out behind, and wobbles until it rests.
  */
 const props = defineProps<{
@@ -14,7 +14,7 @@ const props = defineProps<{
   bulge?: Bulge
   /** What it looked like before it was put here. Defaults to lying still. */
   from?: Jelly
-  /** Every new one shakes the plot: `at` is where it comes from, its force drops with the distance. */
+  /** Every new one shakes the box: `at` is where it comes from, its force drops with the distance. */
   shock?: { at: { x: number; y: number }; force: number } | null
   fill: string
   stroke?: string
@@ -33,7 +33,7 @@ const d = shallowRef(jellyPath(jelly))
 let stop: (() => void) | null = null
 let timer = 0
 
-/** Away from the middle of the plot. */
+/** Away from the middle of the box. */
 const outward: Record<Side, number> = { top: -1, right: 1, bottom: 1, left: -1 }
 
 function frame(dt: number) {
@@ -93,6 +93,6 @@ defineExpose({ jelly })
   <g>
     <path v-if="glow" :d="d" fill="none" :stroke="glow" stroke-opacity="0.28" stroke-width="0.2" stroke-linejoin="round" />
     <path :d="d" :fill="fill" :stroke="stroke" :stroke-width="stroke && 0.045" :stroke-dasharray="dashed ? '0.13 0.09' : undefined" />
-    <path v-if="gloss" :d="d" fill="url(#plots-gloss)" stroke="url(#plots-rim)" stroke-width="0.03" />
+    <path v-if="gloss" :d="d" fill="url(#jelly-gloss)" stroke="url(#jelly-rim)" stroke-width="0.03" />
   </g>
 </template>

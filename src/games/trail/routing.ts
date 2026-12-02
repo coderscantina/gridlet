@@ -1,10 +1,6 @@
+import type { Point } from '@/lib/curve'
 import { colOf, rowOf } from '@/lib/grid'
 import type { TrailPuzzle } from './generator'
-
-export interface Point {
-  x: number
-  y: number
-}
 
 /** Extra steps a route may take beyond the straight distance before it feels like the game is playing itself. */
 const MAX_DETOUR = 4
