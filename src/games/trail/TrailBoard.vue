@@ -242,14 +242,14 @@ function onKey(e: KeyboardEvent) {
     role="application"
     tabindex="0"
     :aria-label="t('games.trail.board')"
-    class="relative aspect-square w-full max-w-[100cqh] touch-none rounded-[1.75rem] bg-surface p-[3%] ring-1 ring-line transition-shadow duration-700 outline-none select-none focus-visible:ring-2 focus-visible:ring-fg/50"
+    class="relative w-full max-w-[100cqh] touch-none rounded-[1.75rem] bg-surface p-[3%] ring-1 ring-line transition-shadow duration-700 outline-none select-none focus-visible:ring-2 focus-visible:ring-fg/50"
     :class="[shaking && 'animate-shake', solved && 'shadow-[0_0_60px_-10px_var(--a)]']"
     @keydown="onKey"
     @animationend="shaking = false"
   >
     <div
       ref="hit"
-      class="relative size-full"
+      class="relative aspect-square w-full"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
