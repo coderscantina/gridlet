@@ -13,11 +13,11 @@ export interface WeaveState {
   hinted: number[]
 }
 
-/** The unfound word this path spells, if any. */
+/** The unfound word this path spells, if any. The right letters in a place that strands another word don't count. */
 export function match(puzzle: WeavePuzzle, state: WeaveState, cells: number[]): number | null {
   const spelled = cells.map((c) => puzzle.letters[c]).join('')
-  const index = puzzle.words.findIndex((w, i) => w.word === spelled && !state.found.some((f) => f.word === i))
-  return index === -1 ? null : index
+  const word = puzzle.words.findIndex((w, i) => w.word === spelled && !state.found.some((f) => f.word === i))
+  return word !== -1 && fits(puzzle, state, { word, cells }) ? word : null
 }
 
 const isFree = (puzzle: WeavePuzzle, state: WeaveState, cell: number) =>
@@ -67,7 +67,7 @@ export function read(puzzle: WeavePuzzle, state: WeaveState, trace: number[], he
       const valid =
         new Set(cells).size === cells.length &&
         cells.every((c, k) => letters[c] === text[k] && isFree(puzzle, state, c) && (k === 0 || isAdjacent(cols, cells[k - 1]!, c)))
-      if (valid) return { word, cells }
+      if (valid && fits(puzzle, state, { word, cells })) return { word, cells }
     }
   }
   return null
@@ -116,16 +116,9 @@ export function canFinish(puzzle: WeavePuzzle, found: FoundWord[]): boolean {
   return place(0)
 }
 
-/**
- * Where a found word lands: the traced path when the puzzle can still be finished, otherwise
- * its intended cells when they are free, so a valid but stranding spelling never dead-ends the grid.
- */
-export function settle(puzzle: WeavePuzzle, state: WeaveState, word: number, path: number[]): number[] {
-  const intended = puzzle.words[word]!.cells
-  if (canFinish(puzzle, [...state.found, { word, cells: path }])) return path
-  const free = intended.every((c) => !state.found.some((f) => f.cells.includes(c)))
-  return free ? intended : path
-}
+/** Whether the puzzle can still be finished with `next` placed. On a grid that is already stuck, any place will do. */
+const fits = (puzzle: WeavePuzzle, state: WeaveState, next: FoundWord) =>
+  canFinish(puzzle, [...state.found, next]) || !canFinish(puzzle, state.found)
 
 export const lettersFound = (state: WeaveState) => state.found.reduce((sum, f) => sum + f.cells.length, 0)
 

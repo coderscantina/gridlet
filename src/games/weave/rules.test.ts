@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WeavePuzzle } from './generator'
-import { canFinish, extend, read, settle } from './rules'
+import { canFinish, extend, match, read } from './rules'
 
 // C A T     CAT can also be traced 4-1-2, which strands A C T below.
 // A C T
@@ -16,14 +16,19 @@ const puzzle: WeavePuzzle = {
 }
 const empty = { found: [], hinted: [] }
 
-describe('settle', () => {
-  it('keeps the traced path when the puzzle can still be finished', () => {
-    expect(settle(puzzle, empty, 0, [0, 1, 2])).toEqual([0, 1, 2])
+describe('match', () => {
+  it('accepts a word where the others still fit', () => {
+    expect(match(puzzle, empty, [0, 1, 2])).toBe(0)
   })
 
-  it('snaps to the intended cells when the traced path would strand other words', () => {
+  it('counts the right word on letters another word needs as a miss', () => {
     expect(canFinish(puzzle, [{ word: 0, cells: [4, 1, 2] }])).toBe(false)
-    expect(settle(puzzle, empty, 0, [4, 1, 2])).toEqual([0, 1, 2])
+    expect(match(puzzle, empty, [4, 1, 2])).toBeNull()
+    expect(read(puzzle, empty, [4, 1, 2], null)).toBeNull()
+  })
+
+  it('accepts any place once the grid is stuck anyway', () => {
+    expect(match(puzzle, { found: [{ word: 0, cells: [4, 1, 2] }], hinted: [] }, [3, 0, 5])).toBe(1)
   })
 })
 

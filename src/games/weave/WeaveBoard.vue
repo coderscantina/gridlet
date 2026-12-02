@@ -7,7 +7,7 @@ import { advance, palette, pointOnGrid, samples, type Track } from '@/core/gridP
 import type { BoardEmits, BoardProps } from '@/core/types'
 import { colOf, rowOf } from '@/lib/grid'
 import type { WeavePuzzle } from './generator'
-import { extend, match, read, settle, type WeaveState } from './rules'
+import { extend, match, read, type WeaveState } from './rules'
 
 const props = defineProps<BoardProps<WeavePuzzle, WeaveState>>()
 const emit = defineEmits<BoardEmits<WeaveState>>()
@@ -151,11 +151,10 @@ function finish() {
     }
     return
   }
-  const { word, cells: spelt } = result
   emit('checkpoint')
-  fresh.value = word
-  feedback.sweep(spelt.length, 0.055, props.state.found.length * 2)
-  emit('update:state', { ...props.state, found: [...props.state.found, { word, cells: settle(props.puzzle, props.state, word, spelt) }] })
+  fresh.value = result.word
+  feedback.sweep(result.cells.length, 0.055, props.state.found.length * 2)
+  emit('update:state', { ...props.state, found: [...props.state.found, result] })
 }
 
 watch(
