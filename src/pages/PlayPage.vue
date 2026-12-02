@@ -178,7 +178,7 @@ const winProps = computed(() => ({
 
 <template>
   <div
-    class="mx-auto flex h-dvh max-w-lg flex-col overflow-y-auto px-4 pt-[env(safe-area-inset-top)] pb-[max(1rem,env(safe-area-inset-bottom))]"
+    class="flex h-dvh flex-col overflow-y-auto px-[max(1rem,calc(50%-15rem))] pt-[env(safe-area-inset-top)] pb-[max(1rem,env(safe-area-inset-bottom))]"
     :style="accent"
   >
     <div data-shot="play-top" class="shrink-0 pb-3 sm:pb-4">
