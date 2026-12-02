@@ -4,7 +4,7 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
 } from '@simplewebauthn/browser'
-import type { Leaderboard, Player, ResultInput } from './contract'
+import type { Leaderboard, Player, Progress, ResultInput, Saved } from './contract'
 import type { GameId } from './registry'
 
 export class ApiError extends Error {
@@ -45,6 +45,8 @@ export const api = {
   deleteMe: () => request('DELETE', 'me'),
   passkeyOptions: () => request<PublicKeyCredentialCreationOptionsJSON>('POST', 'me/passkeys/options'),
   addPasskey: (passkey: RegistrationResponseJSON) => request('POST', 'me/passkeys', passkey),
+  progress: (from: string) => request<Progress>('GET', `me/progress/${from}`),
+  save: (saved: Saved) => request('PUT', 'me/progress', saved),
   submit: (game: GameId, day: string, result: ResultInput) => request('PUT', `results/${game}/${day}`, result),
   leaderboard: (game: GameId, day: string) => request<Leaderboard>('GET', `leaderboards/${game}/${day}`),
 }

@@ -11,6 +11,8 @@ import type { Player } from './contract'
  */
 export const usePlayer = createGlobalState(() => {
   const player = useStorage<Player | null>('gridlet:player', null, localStorage, { serializer: StorageSerializers.object })
+  /** Whose progress is on this device. Stays after signing out. */
+  const owner = useStorage<string | null>('gridlet:owner', null, localStorage, { serializer: StorageSerializers.string })
   const dialogOpen = ref(false)
   /** The daily that asked for the sign-in, opened once it succeeds. */
   const target = shallowRef<RouteLocationRaw | null>(null)
@@ -32,6 +34,7 @@ export const usePlayer = createGlobalState(() => {
 
   return {
     player,
+    owner,
     dialogOpen,
     target,
     openDialog,
@@ -51,6 +54,7 @@ export const usePlayer = createGlobalState(() => {
     },
     async remove() {
       await asPlayer(api.deleteMe)
+      owner.value = null
       player.value = null
     },
     addPasskey: () => asPlayer(async () => api.addPasskey(await startRegistration({ optionsJSON: await api.passkeyOptions() }))),

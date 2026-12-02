@@ -35,6 +35,7 @@ const checks = {
   pack: check(generatePack, verifyPack),
 } satisfies Record<GameId, unknown>
 
+export const gameIds = Object.keys(checks) as GameId[]
 export const isGameId = (id: string): id is GameId => Object.hasOwn(checks, id)
 
 /** Whether `state` is a complete, legal solution of that day's puzzle. */

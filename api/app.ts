@@ -7,11 +7,13 @@ import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server'
-import { cleanName, type Leaderboard, type LeaderboardEntry, type Player } from '@/core/contract'
+import { cleanName, type Leaderboard, type LeaderboardEntry, type Player, type Progress } from '@/core/contract'
 import { dailyDifficulty } from '@/core/daily'
 import { inkReserve } from '@/core/ink'
+import { readSaved } from '@/core/saved'
 import { isGameId, verifyDaily } from '@/core/verify'
 import type { GameId } from '@/core/registry'
+import { LAUNCH_DAY } from '@/lib/dates'
 import { countsInk, rankKey, type Challenge, type Passkey, type Result, type Store } from './store'
 
 const HOUR = 3_600_000
@@ -66,12 +68,15 @@ async function readBody(req: Request): Promise<Record<string, unknown>> {
 const isCount = (value: unknown, max: number): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= max
 
-/** Whether it is, or recently was, this calendar day anywhere on Earth: UTC+14 starts it first, UTC-12 ends it last. */
-function isOpen(day: string, now: number) {
+/** Whether there is a daily for this calendar day yet, anywhere on Earth: UTC+14 starts it first. */
+function hasStarted(day: string, now: number) {
   const start = Date.parse(`${day}T00:00:00Z`)
   if (Number.isNaN(start) || new Date(start).toISOString().slice(0, 10) !== day) return false
-  return now >= start - 14 * HOUR && now < start + 36 * HOUR + GRACE_MS
+  return day >= LAUNCH_DAY && now >= start - 14 * HOUR
 }
+
+/** Whether the leaderboard still takes results. UTC-12 ends a day last. */
+const isOpen = (day: string, now: number) => now < Date.parse(`${day}T00:00:00Z`) + 36 * HOUR + GRACE_MS
 
 /** The API as a plain function, so the Lambda, the dev server and the tests run the same code. */
 export function createApp({ store, origin, now = Date.now }: { store: Store; origin: string; now?: () => number }) {
@@ -255,6 +260,38 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
       },
     ],
     [
+      'GET',
+      /^\/api\/me\/progress\/(\d{4}-\d{2}-\d{2})$/,
+      async ({ req, params: [from = ''] }) => {
+        const { player } = await requireSession(req)
+        const [results, saved] = await Promise.all([store.getResults(player.id, from), store.getSaved(player.id)])
+        return json({
+          results: results.map(({ game, day, ms, hints, undos, drops, submittedAt }) => ({
+            game,
+            day,
+            ms,
+            hints,
+            undos,
+            // Nobody counted ink yet, so 0 would claim a flawless run.
+            ...(countsInk(day) && { drops }),
+            submittedAt,
+          })),
+          saved,
+        } satisfies Progress)
+      },
+    ],
+    [
+      'PUT',
+      /^\/api\/me\/progress$/,
+      async ({ req }) => {
+        const { player } = await requireSession(req)
+        const saved = readSaved(await readBody(req))
+        if (!saved) throw new HttpError(400, 'bad-request')
+        await store.putSaved(player.id, saved)
+        return done()
+      },
+    ],
+    [
       'PUT',
       /^\/api\/results\/([a-z]+)\/(\d{4}-\d{2}-\d{2})$/,
       async ({ req, params: [game = '', day = ''] }) => {
@@ -264,12 +301,13 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
         if (!isCount(ms, 999_999_999) || ms < MIN_SOLVE_MS || !isCount(hints, 9_999) || !isCount(undos, 1e6))
           throw new HttpError(400, 'bad-request')
         if (drops !== undefined && !isCount(drops, 1e6)) throw new HttpError(400, 'bad-request')
-        if (!isOpen(day, now())) throw new HttpError(422, 'day-closed')
+        if (!hasStarted(day, now())) throw new HttpError(422, 'day-closed')
         if (!verifyDaily(game, day, state)) throw new HttpError(422, 'not-solved')
         const reserve = countsInk(day) ? inkReserve[dailyDifficulty(day)] : 0
         // An app from before there was ink doesn't count corrections. It loses half the reserve.
         const spent = Math.min(drops ?? Math.round(reserve / 2), reserve)
-        await store.addResult({ playerId: player.id, game, day, ms, hints, undos, drops: spent, submittedAt: now() })
+        const result = { playerId: player.id, game, day, ms, hints, undos, drops: spent, submittedAt: now() }
+        await store.addResult(isOpen(day, now()) ? result : { ...result, unranked: true })
         return done()
       },
     ],
@@ -284,7 +322,8 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
   ]
 
   async function leaderboard(game: GameId, day: string, playerId?: string): Promise<Leaderboard> {
-    const mine = playerId ? await store.getResult(playerId, game, day) : null
+    const own = playerId ? await store.getResult(playerId, game, day) : null
+    const mine = own?.unranked ? null : own
     const [best, better, total] = await Promise.all([
       store.topResults(game, day, TOP),
       mine ? store.countResults(game, day, mine) : 0,

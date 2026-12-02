@@ -18,7 +18,8 @@ export function addDays(key: string, days: number): string {
   return date.toISOString().slice(0, 10)
 }
 
-const LAUNCH_DAY = '2026-12-01'
+/** The first daily. */
+export const LAUNCH_DAY = '2026-12-01'
 
 /** Running puzzle number, shown in share text. */
 export const puzzleNumber = (key: string) => daysBetween(LAUNCH_DAY, key) + 1

@@ -32,7 +32,7 @@ export default {
     deleteWarning: 'Das löscht deinen Spitznamen, deine Passkeys und alle Ergebnisse in der Bestenliste, und zwar endgültig. Die Serien auf diesem Gerät bleiben.',
     deleteConfirm: 'Alles löschen',
     keep: 'Konto behalten',
-    privacy: 'Keine E-Mail, kein Passwort. Wir speichern deinen Spitznamen, den öffentlichen Teil deines Passkeys und deine Tagesergebnisse. Du kannst hier jederzeit alles löschen.',
+    privacy: 'Keine E-Mail, kein Passwort. Wir speichern deinen Spitznamen, den öffentlichen Teil deines Passkeys, deine Tagesergebnisse, Bestzeiten und Spielauswahl, damit dein Fortschritt auf andere Geräte mitkommt. Du kannst hier jederzeit alles löschen.',
     error: {
       offline: 'Gridlet ist gerade nicht erreichbar. Prüf deine Verbindung und versuch es noch mal.',
       cancelled: 'Das wurde abgebrochen oder hat zu lange gedauert. Versuch es einfach noch mal.',

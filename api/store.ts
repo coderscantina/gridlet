@@ -1,4 +1,4 @@
-import type { Player } from '@/core/contract'
+import type { Player, Saved } from '@/core/contract'
 import { inkSpent } from '@/core/ink'
 import type { GameId } from '@/core/registry'
 
@@ -23,6 +23,8 @@ export interface Result {
   /** Ink spent on corrections, at most the reserve. Missing on results from before there was ink. */
   drops?: number
   submittedAt: number
+  /** Arrived after the day's leaderboard had closed. Counts for the player, but isn't ranked. */
+  unranked?: true
 }
 
 export interface Store {
@@ -33,7 +35,7 @@ export interface Store {
   createPlayer(player: Player, passkey: Passkey): Promise<void>
   getPlayers(ids: string[]): Promise<Player[]>
   renamePlayer(player: Player): Promise<void>
-  /** Deletes the player with all passkeys, sessions and results. */
+  /** Deletes the player with everything stored about them. */
   deletePlayer(id: string): Promise<void>
 
   getPasskeys(playerId: string): Promise<Passkey[]>
@@ -48,6 +50,10 @@ export interface Store {
   /** Keeps the first result per player, game and day. Later ones are ignored. */
   addResult(result: Result): Promise<void>
   getResult(playerId: string, game: GameId, day: string): Promise<Result | null>
+  /** All of a player's results from this day on, ranked or not. */
+  getResults(playerId: string, from: string): Promise<Result[]>
+  putSaved(playerId: string, saved: Saved): Promise<void>
+  getSaved(playerId: string): Promise<Saved | null>
   /** The best `limit` results, best first. */
   topResults(game: GameId, day: string, limit: number): Promise<Result[]>
   /** How many results there are, or how many are better than `than`. */

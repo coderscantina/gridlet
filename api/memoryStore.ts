@@ -1,4 +1,4 @@
-import type { Player } from '@/core/contract'
+import type { Player, Saved } from '@/core/contract'
 import { rankKey, type Challenge, type Passkey, type Result, type Store } from './store'
 
 const byRank = (a: Result, b: Result) => (rankKey(a) < rankKey(b) ? -1 : 1)
@@ -6,9 +6,9 @@ const byRank = (a: Result, b: Result) => (rankKey(a) < rankKey(b) ? -1 : 1)
 /** For tests and the dev server. Everything is gone after a restart. */
 export function memoryStore(): Store {
   const challenges = new Map<string, { challenge: Challenge; expiresAt: number }>()
-  const players = new Map<string, { player: Player; passkeys: Map<string, Passkey>; sessions: Map<string, number> }>()
+  const players = new Map<string, { player: Player; passkeys: Map<string, Passkey>; sessions: Map<string, number>; saved?: Saved }>()
   let results: Result[] = []
-  const board = (game: string, day: string) => results.filter((r) => r.game === game && r.day === day).sort(byRank)
+  const board = (game: string, day: string) => results.filter((r) => !r.unranked && r.game === game && r.day === day).sort(byRank)
 
   return {
     async putChallenge(id, challenge, expiresAt) {
@@ -53,6 +53,16 @@ export function memoryStore(): Store {
     },
     async getResult(playerId, game, day) {
       return results.find((r) => r.playerId === playerId && r.game === game && r.day === day) ?? null
+    },
+    async getResults(playerId, from) {
+      return results.filter((r) => r.playerId === playerId && r.day >= from)
+    },
+    async putSaved(playerId, saved) {
+      const entry = players.get(playerId)
+      if (entry) entry.saved = saved
+    },
+    async getSaved(playerId) {
+      return players.get(playerId)?.saved ?? null
     },
     async topResults(game, day, limit) {
       return board(game, day).slice(0, limit)

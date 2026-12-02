@@ -30,7 +30,7 @@ export default {
     deleteWarning: 'This deletes your nickname, passkeys and every leaderboard result for good. Streaks on this device stay.',
     deleteConfirm: 'Delete everything',
     keep: 'Keep my account',
-    privacy: 'No email, no password. We store your nickname, the public half of your passkey and your daily results. You can delete all of it here at any time.',
+    privacy: 'No email, no password. We store your nickname, the public half of your passkey, your daily results, best times and choice of games, so your progress follows you to other devices. You can delete all of it here at any time.',
     error: {
       offline: "Can't reach Gridlet right now. Check your connection and try again.",
       cancelled: 'That was cancelled or took too long. Try again whenever you like.',

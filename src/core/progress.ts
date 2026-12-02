@@ -1,6 +1,7 @@
 import { createGlobalState, useStorage } from '@vueuse/core'
 import { computed } from 'vue'
 import { dayKey } from '@/lib/dates'
+import type { PastResult, Saved } from './contract'
 import { streakOf } from './streak'
 import type { Difficulty } from './types'
 
@@ -52,6 +53,24 @@ export const useProgress = createGlobalState(() => {
     return { personalBest, streak: count, earnedFreeze: day !== null && !s.daily[day] && earnedOn === day }
   }
 
+  /** Adds results from another device. What this one knows stays, it may know more. */
+  function restore(results: PastResult[]) {
+    const next = { ...store.value }
+    for (const { game, day, submittedAt, ...run } of results) {
+      const s = { ...emptyStats(), ...next[game] }
+      next[game] = { ...s, daily: { [day]: { ...run, finishedAt: submittedAt }, ...s.daily } }
+    }
+    store.value = next
+  }
+
+  /** Best times per game, as they are saved with the account. */
+  const bestMs = computed({
+    get: (): Saved['bestMs'] => Object.fromEntries(Object.entries(store.value).map(([id, s]) => [id, s.bestMs])),
+    set(best) {
+      for (const [id, times] of Object.entries(best)) save(id, { ...stats(id), bestMs: times })
+    },
+  })
+
   /** Days on which at least one daily was solved, across all games. */
   const activeDays = computed(() => {
     const days = new Map<string, number>()
@@ -67,6 +86,9 @@ export const useProgress = createGlobalState(() => {
     streak,
     dailyResult: (id: string, day = today): DailyResult | undefined => stats(id).daily[day],
     recordWin,
+    restore,
+    bestMs,
+    clear: () => (store.value = {}),
     activeDays,
     /** Any daily keeps it alive, and it has freezes of its own. */
     overallStreak: computed(() => streakOf(activeDays.value.keys(), today)),

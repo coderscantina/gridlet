@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { CreateTableCommand, DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Leaderboard, ResultInput } from '@/core/contract'
+import type { Leaderboard, Progress, ResultInput, Saved } from '@/core/contract'
 import { dailyDifficulty, dailySeed } from '@/core/daily'
 import { generateTrail } from '@/games/trail/generator'
 import { createApp } from './app'
@@ -134,6 +134,32 @@ describe.each(stores)('API on the $name store', ({ open }) => {
     expect((await board()).players).toBe(0)
     expect((await call('GET', 'me', ada)).status).toBe(401)
     expect(await store.getPasskeys('ada')).toEqual([])
+  })
+
+  it('gives a player their results and saved progress back', async () => {
+    const [ada, bob] = [await signUp('Ada'), await signUp('Bob')]
+    const progress = async (cookie: string, from = '2026-12-01') =>
+      (await (await call('GET', `me/progress/${from}`, cookie)).json()) as Progress
+    const saved: Saved = { bestMs: { trail: { hard: 40_000 } }, picks: ['trail', 'pack'], pickedAt: noon, goals: { [day]: 2 } }
+    await submit(ada, { hints: 1, drops: 2 })
+    expect((await call('PUT', 'me/progress', ada, saved)).status).toBe(204)
+    expect((await call('PUT', 'me/progress', ada, { ...saved, picks: ['chess'] })).status).toBe(400)
+    expect((await call('GET', 'me/progress/2026-12-01')).status).toBe(401)
+    expect(await progress(ada)).toEqual({
+      results: [{ game: 'trail', day, ms: 60_000, hints: 1, undos: 0, drops: 2, submittedAt: noon }],
+      saved,
+    })
+    expect((await progress(ada, '2026-12-05')).results).toEqual([])
+    expect(await progress(bob)).toEqual({ results: [], saved: null })
+  })
+
+  it('keeps a result that comes too late for the leaderboard, without ranking it', async () => {
+    const ada = await signUp('Ada')
+    await store.putSession('ada', createHash('sha256').update('token').digest('base64url'), noon + 3e9)
+    now = noon + 10 * 86_400_000
+    expect((await submit(ada)).status).toBe(204)
+    expect(await board(ada)).toEqual({ players: 0, top: [], you: null })
+    expect(await store.getResults('ada', day)).toHaveLength(1)
   })
 
   it('hands out each challenge once and only while it is fresh', async () => {

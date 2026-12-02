@@ -12,7 +12,8 @@ import {
   UpdateCommand,
   type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb'
-import type { Player } from '@/core/contract'
+import type { Player, Saved } from '@/core/contract'
+import { gameIds } from '@/core/verify'
 import { rankKey, type Challenge, type Passkey, type Result, type Store } from './store'
 
 /**
@@ -123,7 +124,13 @@ export function dynamoStore(client: DynamoDBClient, table: string): Store {
     },
     async addResult(result) {
       const { playerId, game, day } = result
-      const Item = { pk: player(playerId), sk: `result#${game}#${day}`, board: `${game}#${day}`, rank: rankKey(result), ...result }
+      const Item = {
+        pk: player(playerId),
+        sk: `result#${game}#${day}`,
+        // Without these two, a row isn't part of the index.
+        ...(!result.unranked && { board: `${game}#${day}`, rank: rankKey(result) }),
+        ...result,
+      }
       try {
         await db.send(new PutCommand({ TableName: table, Item, ConditionExpression: 'attribute_not_exists(pk)' }))
       } catch (error) {
@@ -134,6 +141,23 @@ export function dynamoStore(client: DynamoDBClient, table: string): Store {
       const Key = { pk: player(playerId), sk: `result#${game}#${day}` }
       const { Item } = await db.send(new GetCommand({ TableName: table, Key, ConsistentRead: true }))
       return (Item as Result | undefined) ?? null
+    },
+    async getResults(playerId, from) {
+      const games = gameIds.map((game) =>
+        queryAll({
+          TableName: table,
+          KeyConditionExpression: 'pk = :pk AND sk BETWEEN :from AND :to',
+          ExpressionAttributeValues: { ':pk': player(playerId), ':from': `result#${game}#${from}`, ':to': `result#${game}#~` },
+        }),
+      )
+      return (await Promise.all(games)).flat() as unknown as Result[]
+    },
+    async putSaved(playerId, saved) {
+      await db.send(new PutCommand({ TableName: table, Item: { pk: player(playerId), sk: 'saved', saved } }))
+    },
+    async getSaved(playerId) {
+      const { Item } = await db.send(new GetCommand({ TableName: table, Key: { pk: player(playerId), sk: 'saved' } }))
+      return (Item?.saved as Saved | undefined) ?? null
     },
     async topResults(game, day, limit) {
       const { Items } = await db.send(new QueryCommand({ ...onBoard(game, day), Limit: limit }))

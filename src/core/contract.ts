@@ -1,3 +1,6 @@
+import type { GameId } from './registry'
+import type { Difficulty } from './types'
+
 /** What the app and the API send each other. */
 
 export const NAME_MIN = 2
@@ -16,6 +19,31 @@ export interface ResultInput {
   /** Ink spent on corrections. Missing from apps older than ink. */
   drops?: number
   state: unknown
+}
+
+/** A daily the player solved before, as the server remembers it. */
+export interface PastResult extends Omit<ResultInput, 'state'> {
+  game: GameId
+  day: string
+  submittedAt: number
+}
+
+/** What else belongs to a player but to no single daily. */
+export interface Saved {
+  /** Best times per game, practice included. */
+  bestMs: Partial<Record<GameId, Partial<Record<Difficulty, number>>>>
+  /** The games of the daily run, or null for all. */
+  picks: GameId[] | null
+  /** When the picks were last changed, the later change wins. */
+  pickedAt: number
+  /** How many dailies filled a day. */
+  goals: Record<string, number>
+}
+
+/** Everything that brings a player's progress to another device. */
+export interface Progress {
+  results: PastResult[]
+  saved: Saved | null
 }
 
 export interface LeaderboardEntry {

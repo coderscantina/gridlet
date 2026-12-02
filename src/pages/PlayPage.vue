@@ -46,7 +46,7 @@ const puzzle = game.generate(seed, difficulty, isDaily ? day : undefined)
 
 const earlier = isDaily ? progress.dailyResult(game.id) : undefined
 const session = isDaily ? loadSession(game.id, day) : null
-const state = shallowRef(session?.state ?? game.initialState(puzzle))
+const state = shallowRef(session?.state ?? (earlier ? solution() : game.initialState(puzzle)))
 const solved = ref(Boolean(earlier))
 const hints = ref(earlier?.hints ?? session?.hints ?? 0)
 const undos = ref(earlier?.undos ?? session?.undos ?? 0)
@@ -62,13 +62,20 @@ if (earlier) stopwatch.stop()
 
 const outcome = ref<WinOutcome | null>(null)
 const showWin = ref(false)
-const showRules = ref(!settings.value.seenRules.includes(game.id))
+const showRules = ref(!earlier && !settings.value.seenRules.includes(game.id))
 const boardWrap = ref<HTMLElement>()
 const finale = shallowRef<{ from: Element; hold?: number }>()
 
 const fraction = computed(() => (solved.value ? 1 : game.progress(puzzle, state.value)))
 const accent = { '--a': game.accent[0], '--b': game.accent[1] }
 const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
+
+/** For a daily that was solved on another device. Hints lead there from any board. */
+function solution() {
+  let board = game.initialState(puzzle)
+  for (let next: unknown = board; next !== null && !game.isSolved(puzzle, board); next = game.hint(puzzle, board)) board = next
+  return board
+}
 
 function persist() {
   if (!isDaily) return
