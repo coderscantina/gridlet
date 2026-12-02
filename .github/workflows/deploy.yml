@@ -23,11 +23,19 @@ jobs:
       - run: bun run lint
       - run: bun run test
       - run: bun run build
+      - run: bun run build:api
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: us-east-1
+
+      # Before the site, so new pages never meet an old API.
+      - name: Deploy API
+        run: |
+          (cd dist-api && zip -q api.zip index.mjs)
+          aws lambda update-function-code --function-name gridlet-api --zip-file fileb://dist-api/api.zip --query LastUpdateStatus
+          aws lambda wait function-updated --function-name gridlet-api
 
       # Hashed bundles never change, everything else must revalidate.
       - name: Upload
