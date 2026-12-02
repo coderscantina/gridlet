@@ -52,11 +52,18 @@ interface Note {
   voice?: 'mallet' | 'square'
 }
 
-function play(notes: Note[]) {
-  if (!useSettings().value.sound) return
-  const { ctx, out } = audio()
+/** The audio graph, or null while sound is off or iOS still blocks it. */
+function unmuted() {
+  if (!useSettings().value.sound) return null
+  const graph = audio()
   // Notes queued on a blocked context would all sound at once when it starts.
-  if (ctx.state !== 'running' && !navigator.userActivation.isActive) return
+  return graph.ctx.state === 'running' || navigator.userActivation.isActive ? graph : null
+}
+
+function play(notes: Note[]) {
+  const graph = unmuted()
+  if (!graph) return
+  const { ctx, out } = graph
   const now = ctx.currentTime
   for (const { freq, at = 0, duration = 0.22, gain = 0.14, voice = 'mallet' } of notes) {
     const start = now + at
@@ -84,6 +91,45 @@ function play(notes: Note[]) {
       osc.stop(start + p.decay + 0.02)
     }
   }
+}
+
+/**
+ * A deep explosion: a sine that drops from 170 to 38 Hz under a burst of darkening noise.
+ * Phone speakers can't play the lowest part, so the sine is overdriven. That adds overtones they can play.
+ */
+function boom() {
+  const graph = unmuted()
+  if (!graph) return
+  const { ctx, out } = graph
+  const now = ctx.currentTime
+
+  const body = ctx.createOscillator()
+  body.frequency.setValueAtTime(170, now)
+  body.frequency.exponentialRampToValueAtTime(38, now + 0.5)
+  const drive = ctx.createWaveShaper()
+  drive.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 3.5))
+  const bodyEnv = ctx.createGain()
+  bodyEnv.gain.setValueAtTime(0, now)
+  bodyEnv.gain.linearRampToValueAtTime(0.75, now + 0.006)
+  bodyEnv.gain.exponentialRampToValueAtTime(0.0001, now + 1.2)
+  body.connect(drive).connect(bodyEnv).connect(out)
+  body.start(now)
+  body.stop(now + 1.25)
+
+  const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+  const samples = buffer.getChannelData(0)
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+  const blast = ctx.createBufferSource()
+  blast.buffer = buffer
+  const dark = ctx.createBiquadFilter()
+  dark.type = 'lowpass'
+  dark.frequency.setValueAtTime(1400, now)
+  dark.frequency.exponentialRampToValueAtTime(90, now + 0.8)
+  const blastEnv = ctx.createGain()
+  blastEnv.gain.setValueAtTime(0.5, now)
+  blastEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.95)
+  blast.connect(dark).connect(blastEnv).connect(out)
+  blast.start(now)
 }
 
 /** Time a solved board lights up before the chord, the confetti and the kaboom land. */
@@ -172,7 +218,9 @@ export const feedback = {
     ])
     haptic(buzz.hint)
   },
+  /** A bright chord over a deep boom. */
   win() {
+    boom()
     const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568]
     play(chord.map((freq, i) => ({ freq, at: i * 0.06, duration: 1.1, gain: 0.1 })))
     haptic(buzz.kaboom)
