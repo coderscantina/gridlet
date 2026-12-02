@@ -1,0 +1,44 @@
+import { createGlobalState, useStorage } from '@vueuse/core'
+import { computed, watch } from 'vue'
+import { useProgress } from './progress'
+import { games, type GameId } from './registry'
+
+/** How many dailies filled a day before players could pick their games. */
+const GOAL_BEFORE_PICKS = 4
+
+/**
+ * The games a player wants to solve every day. They set the day's goal, every other game stays playable.
+ * Kept on the device, like the streaks.
+ */
+export const useRotation = createGlobalState(() => {
+  const progress = useProgress()
+  /** Null until the player picks, so new games join by themselves. */
+  const picked = useStorage<GameId[] | null>('gridlet:rotation', null, localStorage, {
+    serializer: { read: (raw) => JSON.parse(raw) as GameId[] | null, write: JSON.stringify },
+  })
+  /** The goal of every day the app was opened, so changing the rotation doesn't change the past. */
+  const goals = useStorage<Record<string, number>>('gridlet:goals', {}, localStorage)
+
+  const isPicked = (id: GameId) => picked.value?.includes(id) ?? true
+  const picks = computed(() => games.filter((game) => isPicked(game.id)))
+  const others = computed(() => games.filter((game) => !isPicked(game.id)))
+
+  watch(
+    () => picks.value.length,
+    (goal) => (goals.value = { ...goals.value, [progress.today]: goal }),
+    { immediate: true },
+  )
+
+  return {
+    picks,
+    others,
+    isPicked,
+    /** Adds or drops a game. The last one stays. */
+    toggle(id: GameId) {
+      const next = games.map((game) => game.id).filter((other) => isPicked(other) !== (other === id))
+      if (next.length) picked.value = next
+    },
+    /** 0..1: how much of the day's goal was met. Any daily counts, also one that isn't in the rotation. */
+    level: (day: string) => Math.min(1, (progress.activeDays.value.get(day) ?? 0) / (goals.value[day] ?? GOAL_BEFORE_PICKS)),
+  }
+})

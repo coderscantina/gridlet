@@ -1,28 +1,35 @@
 <script setup lang="ts">
 import { useIntervalFn, useNow } from '@vueuse/core'
 import { ClockIcon } from '@heroicons/vue/16/solid'
-import { UserCircleIcon } from '@heroicons/vue/24/outline'
-import { computed } from 'vue'
+import { AdjustmentsHorizontalIcon, UserCircleIcon } from '@heroicons/vue/24/outline'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppControls from '@/components/AppControls.vue'
 import GameCard from '@/components/GameCard.vue'
+import GameRow from '@/components/GameRow.vue'
 import GridletMark from '@/components/GridletMark.vue'
 import InstallButton from '@/components/InstallButton.vue'
+import RotationDialog from '@/components/RotationDialog.vue'
 import StreakFlame from '@/components/StreakFlame.vue'
 import WeekStrip from '@/components/WeekStrip.vue'
 import { Button } from '@/components/ui/button'
 import { usePlayer } from '@/core/player'
 import { MAX_FREEZES, useProgress } from '@/core/progress'
 import { games } from '@/core/registry'
+import { useRotation } from '@/core/rotation'
 import { msUntilTomorrow } from '@/lib/dates'
 import { formatTime } from '@/lib/utils'
 
 const { t, locale } = useI18n()
 const progress = useProgress()
+const { picks, others, level } = useRotation()
+const choosing = ref(false)
 const { player, openDialog } = usePlayer()
 const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 1000) })
 
-const dateLabel = computed(() => new Intl.DateTimeFormat(locale.value, { weekday: 'long', month: 'long', day: 'numeric' }).format(now.value))
+const dateLabel = computed(() =>
+  new Intl.DateTimeFormat(locale.value, { weekday: 'long', month: 'long', day: 'numeric' }).format(now.value),
+)
 /** Greeting per time of day, each until the hour it ends. */
 const greetings = [
   [5, 'night'],
@@ -37,9 +44,11 @@ const greeting = computed(() => {
   const hour = now.value.getHours()
   return t(`home.greeting.${greetings.find(([end]) => hour < end)![1]}`)
 })
-const solvedToday = computed(() => games.filter((g) => progress.dailyResult(g.id)).length)
+const solvedToday = computed(() => games.filter((g) => progress.dailyResult(g.id)))
+const goalMet = computed(() => solvedToday.value.length >= picks.value.length)
+/** One per daily the player aims for: the solved ones first, whichever games they are. */
+const segments = computed(() => picks.value.map((_, i) => solvedToday.value[i]?.accent))
 const countdown = computed(() => formatTime(msUntilTomorrow(now.value)))
-const dayLevel = (day: string) => (progress.activeDays.value.get(day) ?? 0) / games.length
 </script>
 
 <template>
@@ -60,7 +69,12 @@ const dayLevel = (day: string) => (progress.activeDays.value.get(day) ?? 0) / ga
         <div class="flex items-center gap-1">
           <InstallButton />
           <AppControls />
-          <Button variant="ghost" size="icon" :aria-label="player ? t('account.open', { name: player.name }) : t('account.joinTitle')" @click="openDialog()">
+          <Button
+            variant="ghost"
+            size="icon"
+            :aria-label="player ? t('account.open', { name: player.name }) : t('account.joinTitle')"
+            @click="openDialog()"
+          >
             <UserCircleIcon :class="player && 'text-success'" />
           </Button>
         </div>
@@ -73,14 +87,15 @@ const dayLevel = (day: string) => (progress.activeDays.value.get(day) ?? 0) / ga
           <div class="mt-5 flex flex-wrap items-center gap-3">
             <div class="flex gap-1.5">
               <span
-                v-for="g in games"
-                :key="g.id"
-                class="h-2.5 w-10 rounded-full transition-all duration-700"
-                :style="{ background: progress.dailyResult(g.id) ? `linear-gradient(90deg, ${g.accent[0]}, ${g.accent[1]})` : 'var(--color-raised)' }"
+                v-for="(accent, i) in segments"
+                :key="i"
+                class="h-2.5 rounded-full transition-all duration-700"
+                :class="segments.length > 4 ? 'w-6' : 'w-10'"
+                :style="{ background: accent ? `linear-gradient(90deg, ${accent[0]}, ${accent[1]})` : 'var(--color-raised)' }"
               />
             </div>
             <p class="text-lg text-muted">
-              {{ solvedToday === games.length ? t('home.allDone') : t('home.today', { done: solvedToday, total: games.length }) }}
+              {{ goalMet ? t('home.allDone') : t('home.today', { done: solvedToday.length, total: picks.length }) }}
             </p>
           </div>
         </div>
@@ -92,21 +107,40 @@ const dayLevel = (day: string) => (progress.activeDays.value.get(day) ?? 0) / ga
               <p class="font-display text-5xl leading-none font-bold tabular-nums">{{ progress.overallStreak.value }}</p>
               <p class="mt-1 text-sm font-semibold whitespace-nowrap text-muted">{{ t('home.dayStreak', progress.overallStreak.value) }}</p>
             </div>
-            <p class="ml-auto flex items-center gap-1.5 self-start rounded-lg bg-raised px-2.5 py-1 text-xs font-semibold text-muted tabular-nums">
+            <p
+              class="ml-auto flex items-center gap-1.5 self-start rounded-lg bg-raised px-2.5 py-1 text-xs font-semibold text-muted tabular-nums"
+            >
               <ClockIcon class="size-3.5" />
               {{ t('home.nextIn', { time: countdown }) }}
             </p>
           </div>
           <p class="mt-5 mb-2 text-xs font-semibold text-muted">{{ t('home.week') }}</p>
-          <WeekStrip :today="progress.today" :level="dayLevel" />
+          <WeekStrip :today="progress.today" :level="level" />
         </div>
       </section>
 
-      <section data-shot="home-games" class="mt-12 grid gap-5 sm:grid-cols-2">
-        <GameCard v-for="(game, i) in games" :key="game.id" :game="game" :index="i" />
+      <section data-shot="home-games" class="mt-12">
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <h2 class="font-display text-xl font-bold tracking-tight">{{ t('rotation.title') }}</h2>
+          <Button size="sm" @click="choosing = true">
+            <AdjustmentsHorizontalIcon />
+            {{ t('rotation.choose') }}
+          </Button>
+        </div>
+        <div class="grid gap-5 sm:grid-cols-2" :class="picks.length % 3 === 0 && 'lg:grid-cols-3'">
+          <GameCard v-for="(game, i) in picks" :key="game.id" :game="game" :index="i" />
+        </div>
+      </section>
+
+      <section v-if="others.length" data-shot="home-others" class="mt-10">
+        <h2 class="mb-4 font-display text-xl font-bold tracking-tight">{{ t('rotation.others') }}</h2>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <GameRow v-for="game in others" :key="game.id" :game="game" />
+        </div>
       </section>
 
       <p class="mt-12 max-w-2xl text-sm leading-relaxed text-muted">{{ t('home.streakRules', { max: MAX_FREEZES }) }}</p>
     </div>
+    <RotationDialog v-model:open="choosing" />
   </div>
 </template>

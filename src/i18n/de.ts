@@ -85,6 +85,14 @@ export default {
     streakRules:
       'Löse ein Tagesrätsel, um seine Serie am Leben zu halten. Alle 7 Tage am Stück gibt es einen Joker, der einen verpassten Tag abfängt, bis zu {max}.',
   },
+  rotation: {
+    title: 'Deine Tagesrätsel',
+    choose: 'Auswählen',
+    others: 'Weitere Spiele',
+    lead: 'Such dir aus, welche du jeden Tag lösen willst.',
+    streak: 'Ein Tagesrätsel reicht, damit deine Serie weiterläuft. Löse so viele, wie du ausgewählt hast, um den Tag zu füllen. Andere Spiele zählen auch.',
+    done: '{n} am Tag spielen',
+  },
   mode: {
     daily: 'Tagesrätsel #{n}',
     train: 'Üben',

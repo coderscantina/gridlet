@@ -6,8 +6,9 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { games, type Game } from '@/core/registry'
 import { useProgress } from '@/core/progress'
+import type { Game } from '@/core/registry'
+import { useRotation } from '@/core/rotation'
 import type { Difficulty, Mode } from '@/core/types'
 import { formatTime } from '@/lib/utils'
 import FlawlessSeal from './FlawlessSeal.vue'
@@ -35,6 +36,7 @@ const open = defineModel<boolean>('open', { required: true })
 
 const { t, tm, rt } = useI18n()
 const progress = useProgress()
+const { picks } = useRotation()
 const { copy, copied } = useClipboard({ legacy: true })
 
 const titles = computed(() => tm('win.titles') as unknown as string[])
@@ -51,7 +53,7 @@ const shownStreak = useTransition(
   { duration: 900, delay: 300 },
 )
 
-const upNext = computed(() => games.filter((g) => g.id !== props.game.id && !progress.dailyResult(g.id)))
+const upNext = computed(() => picks.value.filter((g) => g.id !== props.game.id && !progress.dailyResult(g.id)))
 
 /** What kept the run from being flawless. */
 const flaws = computed(() => [

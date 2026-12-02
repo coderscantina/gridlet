@@ -82,6 +82,14 @@ export default {
     statsMax: 'Top streak',
     streakRules: 'Solve a daily to keep its streak alive. Every 7 days in a row earns a freeze that covers one missed day, up to {max}.',
   },
+  rotation: {
+    title: 'Your daily games',
+    choose: 'Choose',
+    others: 'More games',
+    lead: 'Pick the ones you want to solve every day.',
+    streak: 'One daily is enough to keep your day streak. Solve as many as you picked to fill the day. Other games count too.',
+    done: 'Play {n} a day',
+  },
   mode: {
     daily: 'Daily #{n}',
     train: 'Practice',

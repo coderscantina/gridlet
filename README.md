@@ -26,10 +26,11 @@ Stuck? Hints show the next correct step. In Fuse and Glide a hint first steps ba
 
 - **Daily puzzles** are seeded from `game:YYYY-MM-DD`, so everyone gets the same board on the same day. Difficulty ramps through the week: easy Monday, medium Tuesday to Thursday, hard Friday to Sunday.
 - **Practice** uses a random seed that lives in the URL, so sharing the link challenges a friend to the same puzzle.
+- **Your daily games**: choose which games you want to solve every day. They set the day's goal and come first on the home page, the others stay playable. One daily, from any game, keeps the day streak.
 - **Streaks** grow with every solved daily. Seven days in a row earn a freeze (up to two) that covers a missed day.
 - **Leaderboards** rank each daily by fewest hints, then time. The server rebuilds the day's puzzle and checks the finished board, so an unsolved board can't get in. It can't check the clock, which runs on the player's device.
 - **Offline results** wait on the device and are sent later. A daily stays open for two days after it has ended everywhere.
-- **What is stored**: the server keeps the nickname, the public half of the passkey and the daily results. Deleting the account deletes all of it. Streaks and practice stay on the device.
+- **What is stored**: the server keeps the nickname, the public half of the passkey and the daily results. Deleting the account deletes all of it. Streaks, practice and your choice of games stay on the device.
 - **Generators** are deterministic and checked by tests: Trail and Plots by a solver that proves a unique solution, Fuse by building each board backwards from a single tile so a solution always exists. Glide finds the shortest solution and adds a few spare moves, Perch solves every board by deduction alone, and Pack tries all ways to fit the pieces.
 
 ## Development
