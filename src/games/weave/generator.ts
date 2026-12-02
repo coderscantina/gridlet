@@ -1,43 +1,61 @@
-import { hamiltonianPath } from '@/lib/grid'
+import { backbite, neighbors, type GridSize } from '@/lib/grid'
+import { daysBetween } from '@/lib/dates'
 import { mulberry32, pick, randInt, shuffle, type Rng } from '@/lib/random'
 import type { Difficulty } from '@/core/types'
-import { themes } from './words'
+import { generateLegacyWeave } from './legacy'
+import { shapes } from './shapes'
+import { kinds, type Theme } from './words'
 
 export interface WeaveWord {
   word: string
   /** The intended cells, first letter first. Any other path spelling the word counts too. */
   cells: number[]
+  /** The word that names what links the others. */
+  key?: true
 }
 
 export interface WeavePuzzle {
   rows: number
   cols: number
+  /** A clue to what links the words. */
   theme: string
   /** One letter per cell; an empty string marks a blank cell no word passes through. */
   letters: string[]
   words: WeaveWord[]
 }
 
-const levels: Record<Difficulty, { rows: number; cols: number; words: [number, number]; blanks: [number, number] }> = {
-  easy: { rows: 4, cols: 5, words: [3, 4], blanks: [0, 3] },
-  medium: { rows: 5, cols: 5, words: [4, 5], blanks: [2, 5] },
-  hard: { rows: 6, cols: 6, words: [5, 7], blanks: [3, 6] },
+const levels: Record<Difficulty, { words: [number, number]; letters: [number, number] }> = {
+  easy: { words: [3, 4], letters: [17, 20] },
+  medium: { words: [4, 5], letters: [20, 23] },
+  hard: { words: [5, 7], letters: [30, 33] },
 }
 
+/** Dailies have key words, shapes and the theme deck from this day on. Earlier ones keep their puzzles. */
+export const VARIED_FROM = '2026-12-07'
+
+/** Every theme once, shuffled within its kind, with each kind spread evenly over the whole deck. */
+const deck: Theme[] = kinds
+  .flatMap((kind, k) => shuffle(mulberry32(k + 1), kind).map((theme, i) => ({ theme, at: (i + 0.5) / kind.length })))
+  .sort((a, b) => a.at - b.at)
+  .map(({ theme }) => theme)
+
+/** Dailies go through the deck in order, so a theme returns only after all the others. */
+const themeOf = (day: string) => deck[daysBetween(VARIED_FROM, day) % deck.length]!
+
 /** Splits blanks into one or two runs, so they read as small walls rather than scattered holes. */
-function blankRuns(rng: Rng, total: number): number[] {
+export function blankRuns(rng: Rng, total: number): number[] {
   if (total < 4 || rng() < 0.5) return total ? [total] : []
   const first = randInt(rng, 2, total - 2)
   return [first, total - first]
 }
 
 /** Whether two words can share a puzzle: neither may hide inside the other, or one trace would read as both. */
-const compatible = (a: string, b: string) => !a.includes(b) && !b.includes(a)
+export const compatible = (a: string, b: string) => !a.includes(b) && !b.includes(a)
 
-/** Random subset of compatible words whose lengths add up exactly to the grid area. */
-function chooseWords(rng: Rng, pool: readonly string[], area: number, [min, max]: [number, number]): string[] | null {
+/** The key word plus a random choice of words that fit with it and fill exactly `area` cells. */
+function chooseWords(rng: Rng, { key, words: pool }: Theme, area: number, [min, max]: [number, number]): string[] | null {
   const words = shuffle(rng, pool)
-  const chosen: string[] = []
+  const chosen = [key]
   const search = (from: number, left: number): boolean => {
     if (left === 0) return chosen.length >= min
     if (chosen.length >= max) return false
@@ -50,28 +68,55 @@ function chooseWords(rng: Rng, pool: readonly string[], area: number, [min, max]
     }
     return false
   }
-  return search(0, area) ? chosen : null
+  return search(0, area - key.length) ? chosen : null
+}
+
+/** A path through all of `open`, found by always trying the cell with the fewest ways out first. */
+function firstPath(size: GridSize, open: number[]): number[] {
+  const free = new Set(open)
+  const path: number[] = []
+  const exits = (cell: number) => neighbors(size, cell).filter((n) => free.has(n))
+  const walk = (cell: number): boolean => {
+    free.delete(cell)
+    path.push(cell)
+    if (
+      !free.size ||
+      exits(cell)
+        .sort((a, b) => exits(a).length - exits(b).length)
+        .some(walk)
+    )
+      return true
+    path.pop()
+    free.add(cell)
+    return false
+  }
+  open.some(walk)
+  return path
 }
 
 /**
- * One random path through the whole grid, cut into word-sized pieces with a few blank runs in
+ * One random path through a whole board shape, cut into word-sized pieces with a few blank runs in
  * between. Every letter belongs to exactly one word, and blanks force words to bend around them.
  */
-export function generateWeave(seed: number, difficulty: Difficulty): WeavePuzzle {
+export function generateWeave(seed: number, difficulty: Difficulty, day?: string): WeavePuzzle {
+  if (day && day < VARIED_FROM) return generateLegacyWeave(seed, difficulty)
   const rng = mulberry32(seed)
-  const { rows, cols, words: count, blanks } = levels[difficulty]
-  const area = rows * cols
+  const level = levels[difficulty]
+  const theme = day ? themeOf(day) : pick(rng, deck)
 
   for (;;) {
-    const theme = pick(rng, themes)
-    const blankCount = randInt(rng, ...blanks)
-    const chosen = chooseWords(rng, theme.words, area - blankCount, count)
+    const shape = pick(rng, shapes[difficulty])
+    const rows = shape.length
+    const cols = shape[0]!.length
+    const open = [...shape.join('')].flatMap((c, cell) => (c === '#' ? [cell] : []))
+    const letterCount = randInt(rng, level.letters[0], Math.min(level.letters[1], open.length))
+    const chosen = chooseWords(rng, theme, letterCount, level.words)
     if (!chosen) continue
-    const pieces: (string | number)[] = [...chosen]
-    for (const run of blankRuns(rng, blankCount)) pieces.splice(randInt(rng, 0, pieces.length), 0, run)
+    const pieces: (string | number)[] = shuffle(rng, chosen)
+    for (const run of blankRuns(rng, open.length - letterCount)) pieces.splice(randInt(rng, 0, pieces.length), 0, run)
 
-    const path = hamiltonianPath({ rows, cols }, rng)
-    const letters = Array<string>(area).fill('')
+    const path = backbite({ rows, cols }, firstPath({ rows, cols }, open), rng)
+    const letters = Array<string>(rows * cols).fill('')
     const words: WeaveWord[] = []
     let offset = 0
     for (const piece of pieces) {
@@ -81,9 +126,10 @@ export function generateWeave(seed: number, difficulty: Difficulty): WeavePuzzle
       if (typeof piece === 'number') continue
       const cells = rng() < 0.5 ? segment.reverse() : segment
       cells.forEach((cell, i) => (letters[cell] = piece[i]!))
-      words.push({ word: piece, cells })
+      words.push({ word: piece, cells, ...(piece === theme.key && { key: true }) })
     }
-    words.sort((a, b) => a.word.length - b.word.length || a.word.localeCompare(b.word))
-    return { rows, cols, theme: theme.title, letters, words }
+    // Hints go through the words in order, the key word comes last.
+    words.sort((a, b) => Number(!!a.key) - Number(!!b.key) || a.word.length - b.word.length || a.word.localeCompare(b.word))
+    return { rows, cols, theme: theme.clue, letters, words }
   }
 }

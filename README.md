@@ -14,7 +14,7 @@ Built for the phone first. Install it (the Install button on Android, Share → 
 | --- | --- |
 | **Trail** | Draw one line through every cell, passing the numbered dots in order. Walls on medium and hard. Every puzzle has exactly one solution. |
 | **Plots** | Split the grid into rectangles. Each holds one number, and that number is its area. Some clues fix the shape. Exactly one solution. |
-| **Weave** | Themed words snake through a letter grid, and every letter belongs to exactly one word. 38 themes, from *Breakfast* to *Hidden in each: OWL*. |
+| **Weave** | Words snake through a letter board of changing shape, and every letter belongs to exactly one of them. The clue only hints at what links them, a key word says it. 100 themes, and a daily theme returns only after all the others. |
 | **Fuse** | A full board of numbers and ×2/×4 multipliers. Push a tile one step onto an equal neighbour to add them, or onto a multiplier to scale it, until one tile is left. One careless move can strand a number, and the board tells you the moment that happens. |
 
 Stuck? Hints show the next correct step. In Fuse a hint first steps back over moves that led nowhere.

@@ -15,9 +15,9 @@ import type { Difficulty } from './types'
  * vetted. These take whatever a client sends, so they check every rule. No Vue in here, the API imports it.
  */
 const check =
-  <P>(generate: (seed: number, difficulty: Difficulty) => P, verify: (puzzle: P, state: object) => boolean) =>
-  (seed: number, difficulty: Difficulty, state: unknown) =>
-    typeof state === 'object' && state !== null && verify(generate(seed, difficulty), state)
+  <P>(generate: (seed: number, difficulty: Difficulty, day: string) => P, verify: (puzzle: P, state: object) => boolean) =>
+  (seed: number, difficulty: Difficulty, day: string, state: unknown) =>
+    typeof state === 'object' && state !== null && verify(generate(seed, difficulty, day), state)
 
 const checks = {
   trail: check(generateTrail, verifyTrail),
@@ -29,4 +29,5 @@ const checks = {
 export const isGameId = (id: string): id is GameId => Object.hasOwn(checks, id)
 
 /** Whether `state` is a complete, legal solution of that day's puzzle. */
-export const verifyDaily = (game: GameId, day: string, state: unknown) => checks[game](dailySeed(game, day), dailyDifficulty(day), state)
+export const verifyDaily = (game: GameId, day: string, state: unknown) =>
+  checks[game](dailySeed(game, day), dailyDifficulty(day), day, state)

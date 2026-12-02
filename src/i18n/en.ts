@@ -164,13 +164,14 @@ export default {
       name: 'Weave',
       tagline: 'Thread the hidden words through the grid.',
       rules: {
-        a: 'Every letter belongs to exactly one word on the theme.',
+        a: 'Every letter belongs to exactly one word. The clue only hints at what links them, the key word says it.',
         b: 'Drag through neighbouring letters, up, down or sideways, to spell a word.',
         c: 'Find them all to fill the grid. Tap a found word to release it.',
         d: 'Wrong words and reused letters use up ink, and without ink you finish in chalk. Flawless means no corrections and no hints.',
       },
       board: 'Weave board. Drag across letters to spell a word.',
-      theme: 'Theme',
+      clue: 'Clue',
+      key: 'Key word, {n} letters',
       letters: '{n} letters',
     },
     fuse: {

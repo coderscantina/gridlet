@@ -167,13 +167,14 @@ export default {
       name: 'Weave',
       tagline: 'Fädle die versteckten Wörter durchs Raster.',
       rules: {
-        a: 'Jeder Buchstabe gehört zu genau einem Wort zum Thema. Die Wörter sind englisch.',
+        a: 'Jeder Buchstabe gehört zu genau einem Wort. Der Hinweis deutet nur an, was sie verbindet, das Schlüsselwort verrät es. Die Wörter sind englisch.',
         b: 'Zieh über benachbarte Buchstaben, nach oben, unten oder zur Seite, um ein Wort zu bilden.',
         c: 'Finde alle, um das Raster zu füllen. Tippe auf ein gefundenes Wort, um es wieder zu lösen.',
         d: 'Falsche Wörter und neu verwendete Buchstaben kosten Tinte, und ohne Tinte machst du mit Kreide weiter. Makellos heißt: keine Korrekturen und keine Tipps.',
       },
       board: 'Weave-Spielfeld. Zieh über Buchstaben, um ein Wort zu bilden.',
-      theme: 'Thema',
+      clue: 'Hinweis',
+      key: 'Schlüsselwort, {n} Buchstaben',
       letters: '{n} Buchstaben',
     },
     fuse: {

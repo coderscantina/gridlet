@@ -31,16 +31,22 @@ export function isAdjacent(cols: number, a: number, b: number): boolean {
  */
 export function hamiltonianPath(size: GridSize, rng: Rng): number[] {
   const { rows, cols } = size
-  let path: number[] = []
+  const path: number[] = []
   for (let r = 0; r < rows; r++) {
     for (let i = 0; i < cols; i++) path.push(r * cols + (r % 2 ? cols - 1 - i : i))
   }
-  const n = rows * cols
-  const steps = n * n * 2 + 200
+  return backbite(size, path, rng)
+}
+
+/** Mixes a path with random backbite moves. It keeps visiting exactly the cells it started with. */
+export function backbite(size: GridSize, start: number[], rng: Rng): number[] {
+  let path = [...start]
+  const inPath = new Set(start)
+  const steps = path.length ** 2 * 2 + 200
   for (let s = 0; s < steps; s++) {
     if (rng() < 0.5) path.reverse()
     const end = path[0]!
-    const options = neighbors(size, end).filter((nb) => nb !== path[1])
+    const options = neighbors(size, end).filter((nb) => inPath.has(nb) && nb !== path[1])
     const nb = options[Math.floor(rng() * options.length)]
     if (nb === undefined) continue
     const i = path.indexOf(nb)

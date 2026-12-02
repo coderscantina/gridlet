@@ -42,7 +42,7 @@ const day = progress.today
 const isDaily = props.mode === 'daily'
 const difficulty = (isDaily ? dailyDifficulty(day) : route.query.level) as Difficulty
 const seed = isDaily ? dailySeed(entry.id, day) : Number(route.query.seed)
-const puzzle = game.generate(seed, difficulty)
+const puzzle = game.generate(seed, difficulty, isDaily ? day : undefined)
 
 const earlier = isDaily ? progress.dailyResult(game.id) : undefined
 const session = isDaily ? loadSession(game.id, day) : null

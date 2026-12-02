@@ -18,7 +18,8 @@ export interface GameDefinition<Id extends string = string, P = unknown, S = unk
   accent: readonly [string, string]
   /** Board component. Props: puzzle, state, solved. Emits: update:state, checkpoint. */
   board: Component
-  generate(seed: number, difficulty: Difficulty): P
+  /** `day` is set for a daily, for games whose puzzles depend on the calendar and not only on the seed. */
+  generate(seed: number, difficulty: Difficulty, day?: string): P
   initialState(puzzle: P): S
   isSolved(puzzle: P, state: S): boolean
   /** 0..1, drives the progress bar. */

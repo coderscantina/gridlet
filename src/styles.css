@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Phones too short for roomy headers next to a board. */
+@custom-variant short (@media (max-height: 700px));
+
 @theme {
   --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;

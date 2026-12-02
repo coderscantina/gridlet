@@ -10,7 +10,9 @@ const day = '2026-12-04'
 const level = dailyDifficulty(day)
 const trail = generateTrail(dailySeed('trail', day), level).solution
 const plots = generatePlots(dailySeed('plots', day), level).solution
-const weave = generateWeave(dailySeed('weave', day), level).words.map(({ cells }, word) => ({ word, cells }))
+const weaveOn = (date: string) =>
+  generateWeave(dailySeed('weave', date), dailyDifficulty(date), date).words.map(({ cells }, word) => ({ word, cells }))
+const weave = weaveOn(day)
 const fuse = generateFuse(dailySeed('fuse', day), level).solution
 
 describe('verifyDaily', () => {
@@ -19,6 +21,10 @@ describe('verifyDaily', () => {
     expect(verifyDaily('plots', day, { rects: plots })).toBe(true)
     expect(verifyDaily('weave', day, { found: weave })).toBe(true)
     expect(verifyDaily('fuse', day, { moves: fuse })).toBe(true)
+  })
+
+  it('checks Weave against the puzzles of its day, before and after they changed', () => {
+    for (const date of ['2026-12-06', '2026-12-07']) expect(verifyDaily('weave', date, { found: weaveOn(date) })).toBe(true)
   })
 
   it("rejects another day's solution", () => {

@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { KeyIcon } from '@heroicons/vue/16/solid'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
-import { advance, palette, pointOnGrid, samples, type Track } from '@/core/gridPointer'
+import { advance, mix, palette, pointOnGrid, samples, type Track } from '@/core/gridPointer'
 import type { BoardEmits, BoardProps } from '@/core/types'
-import { colOf, rowOf } from '@/lib/grid'
+import { colOf, neighbors, rowOf } from '@/lib/grid'
 import type { WeavePuzzle } from './generator'
 import { extend, match, read, type WeaveState } from './rules'
 
@@ -24,8 +25,24 @@ const rows = computed(() => props.puzzle.rows)
 const cols = computed(() => props.puzzle.cols)
 const cells = computed(() => props.puzzle.letters.map((_, i) => i))
 const letterCells = computed(() => cells.value.filter((c) => props.puzzle.letters[c]))
-const blankCells = computed(() => cells.value.filter((c) => !props.puzzle.letters[c]))
-const colorOf = (word: number) => palette[(word * 5) % palette.length]!
+/** Blanks the letters enclose. Blanks that reach the edge aren't drawn, they give the board its shape. */
+const holes = computed(() => {
+  const inside = new Set(cells.value.filter((c) => !props.puzzle.letters[c]))
+  const onEdge = (c: number) => neighbors(props.puzzle, c).length < 4
+  const outside = [...inside].filter(onEdge)
+  for (const cell of outside) inside.delete(cell)
+  for (const cell of outside) {
+    for (const next of neighbors(props.puzzle, cell)) if (inside.delete(next)) outside.push(next)
+  }
+  return [...inside]
+})
+/** Cool colours only, the warm ones belong to the key word's gradient. */
+const colors = [1, 4, 2, 7, 6, 9, 10].map((i) => palette[i]!)
+const colorOf = (word: number) => colors[word % colors.length]!
+const strokeOf = (word: number) => (props.puzzle.words[word]!.key ? 'url(#weave-key)' : colorOf(word))
+/** The key word's slots run through the game's gradient, like its line on the board. */
+const slotColor = (slot: { i: number; key: boolean; length: number }, k: number) =>
+  slot.key ? mix('var(--a)', 'var(--b)', k / (slot.length - 1)) : colorOf(slot.i)
 const x = (cell: number) => colOf(cell, cols.value) + 0.5
 const y = (cell: number) => rowOf(cell, cols.value) + 0.5
 const points = (path: number[]) => path.map((c) => `${x(c)},${y(c)}`).join(' ')
@@ -66,11 +83,14 @@ const spelled = computed(() => trace.value.map((c) => props.puzzle.letters[c]).j
 const hit = computed(() => (trace.value.length > 1 ? match(props.puzzle, props.state, trace.value) : null))
 
 const slots = computed(() =>
-  props.puzzle.words.map((w, i) => {
-    const found = props.state.found.some((f) => f.word === i)
-    const hinted = props.state.hinted.includes(i)
-    return { i, length: w.word.length, letters: [...w.word].map((ch, k) => (found || (hinted && k === 0) ? ch : '')), found }
-  }),
+  props.puzzle.words
+    .map((w, i) => {
+      const found = props.state.found.some((f) => f.word === i)
+      const hinted = props.state.hinted.includes(i)
+      const letters = [...w.word].map((ch, k) => (found || (hinted && k === 0) ? ch : ''))
+      return { i, key: !!w.key, length: w.word.length, letters, found }
+    })
+    .sort((a, b) => Number(b.key) - Number(a.key)),
 )
 
 const hintedStarts = computed(() =>
@@ -165,17 +185,23 @@ watch(
 
 <template>
   <div class="flex size-full flex-col gap-3 transition-[filter] duration-700 sm:gap-4" :class="dry && 'saturate-15'">
-    <div class="shrink-0 rounded-2xl bg-surface p-3 ring-1 ring-line sm:p-4">
-      <p class="text-xs font-semibold text-muted">{{ t('games.weave.theme') }}</p>
-      <p class="font-display text-lg font-bold sm:text-xl">{{ puzzle.theme }}</p>
-      <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-1.5 sm:mt-3 sm:gap-x-4 sm:gap-y-2">
-        <li v-for="slot in slots" :key="slot.i" class="flex gap-0.5" :aria-label="t('games.weave.letters', { n: slot.length })">
+    <div class="shrink-0 rounded-2xl bg-surface p-3 ring-1 ring-line short:px-3 short:py-2 sm:p-4">
+      <p class="text-xs font-semibold text-muted short:sr-only">{{ t('games.weave.clue') }}</p>
+      <p class="font-display text-lg font-bold short:text-base sm:text-xl">{{ puzzle.theme }}</p>
+      <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-1.5 short:mt-1 short:gap-x-2 short:gap-y-1 sm:mt-3 sm:gap-x-4 sm:gap-y-2">
+        <li
+          v-for="slot in slots"
+          :key="slot.i"
+          class="flex items-center gap-0.5"
+          :aria-label="t(slot.key ? 'games.weave.key' : 'games.weave.letters', { n: slot.length })"
+        >
+          <KeyIcon v-if="slot.key" class="mr-0.5 size-4 text-(--a)" aria-hidden="true" />
           <span
             v-for="(letter, k) in slot.letters"
             :key="k"
-            class="grid size-5 place-items-center rounded-md font-display text-xs font-bold transition-all duration-300 sm:size-6 sm:text-sm"
-            :class="slot.found ? 'text-ink' : 'bg-raised text-fg ring-1 ring-line'"
-            :style="slot.found ? { background: colorOf(slot.i), transitionDelay: `${k * 40}ms` } : undefined"
+            class="grid size-5 place-items-center rounded-md font-display text-xs font-bold transition-all duration-300 short:size-4 short:rounded-sm short:text-[0.625rem] sm:size-6 sm:text-sm"
+            :class="slot.found ? 'text-ink' : ['bg-raised text-fg ring-1', slot.key ? 'ring-(--a)/60' : 'ring-line']"
+            :style="slot.found ? { background: slotColor(slot, k), transitionDelay: `${k * 40}ms` } : undefined"
           >
             {{ letter }}
           </span>
@@ -225,6 +251,10 @@ watch(
                 <rect width="0.16" height="0.16" fill="var(--color-ink)" />
                 <line x1="0" y1="0" x2="0" y2="0.16" stroke="var(--color-line)" stroke-width="0.05" />
               </pattern>
+              <linearGradient id="weave-key" gradientUnits="userSpaceOnUse" x1="0" y1="0" :x2="cols" :y2="rows">
+                <stop offset="0" stop-color="var(--a)" />
+                <stop offset="1" stop-color="var(--b)" />
+              </linearGradient>
             </defs>
             <rect
               v-for="cell in letterCells"
@@ -237,7 +267,7 @@ watch(
               fill="var(--color-raised)"
             />
             <rect
-              v-for="cell in blankCells"
+              v-for="cell in holes"
               :key="`b${cell}`"
               :x="x(cell) - 0.5"
               :y="y(cell) - 0.5"
@@ -250,7 +280,7 @@ watch(
               :key="`${f.word}-${f.cells.join('.')}`"
               :points="points(f.cells)"
               fill="none"
-              :stroke="colorOf(f.word)"
+              :stroke="strokeOf(f.word)"
               stroke-width="0.7"
               stroke-linecap="round"
               stroke-linejoin="round"
