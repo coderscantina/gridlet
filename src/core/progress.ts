@@ -10,6 +10,8 @@ export interface DailyResult {
   ms: number
   hints: number
   undos: number
+  /** Only for games with ink. */
+  redraws?: number
   finishedAt: number
 }
 

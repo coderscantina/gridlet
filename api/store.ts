@@ -1,3 +1,4 @@
+import { grades, type Grade } from '@/core/ink'
 import type { Player } from '@/core/contract'
 import type { GameId } from '@/core/registry'
 
@@ -19,6 +20,9 @@ export interface Result {
   ms: number
   hints: number
   undos: number
+  redraws?: number
+  /** Set on every result of a daily that ranks by ink, and on no other. */
+  grade?: Grade
   submittedAt: number
 }
 
@@ -52,8 +56,14 @@ export interface Store {
 }
 
 /**
- * Sorts results as text, best first: fewest hints, then time, then whoever was there first.
+ * Sorts results as text, best first: fewest hints, then the ink grade where it counts, then time, then whoever was there first.
  * The player id at the end keeps two results from ever being equal.
  */
-export const rankKey = ({ hints, ms, submittedAt, playerId }: Result) =>
-  [String(hints).padStart(4, '0'), String(ms).padStart(9, '0'), String(submittedAt).padStart(13, '0'), playerId].join('#')
+export const rankKey = ({ hints, grade, ms, submittedAt, playerId }: Result) =>
+  [
+    String(hints).padStart(4, '0'),
+    ...(grade ? [grades.indexOf(grade)] : []),
+    String(ms).padStart(9, '0'),
+    String(submittedAt).padStart(13, '0'),
+    playerId,
+  ].join('#')

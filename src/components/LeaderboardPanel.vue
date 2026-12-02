@@ -7,6 +7,7 @@ import { useOutbox } from '@/core/outbox'
 import { useLeaderboard } from '@/core/queries'
 import type { GameId } from '@/core/registry'
 import { formatTime } from '@/lib/utils'
+import GradeIcon from './GradeIcon.vue'
 
 const props = defineProps<{ game: GameId; day: string }>()
 const { t } = useI18n()
@@ -59,6 +60,10 @@ async function retry() {
           <Lightbulb class="size-3.5" aria-hidden="true" />
           <span aria-hidden="true">{{ entry.hints }}</span>
           <span class="sr-only">{{ t('play.hints', entry.hints) }}</span>
+        </span>
+        <span v-if="entry.grade" :class="entry.grade === 'chalk' ? 'text-muted' : 'text-(--a)'">
+          <GradeIcon :grade="entry.grade" class="size-4" />
+          <span class="sr-only">{{ t(`ink.${entry.grade}`) }}</span>
         </span>
         <span class="w-14 shrink-0 text-right">{{ formatTime(entry.ms) }}</span>
       </li>

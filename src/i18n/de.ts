@@ -108,6 +108,13 @@ export default {
     solvedBanner: 'Du hast {game} heute schon gelöst.',
     seeResult: 'Ergebnis ansehen',
   },
+  ink: {
+    stroke: 'In einem Zug',
+    ink: 'Tinte',
+    chalk: 'Kreide',
+    left: 'Noch {left} von {reserve} Reservetropfen',
+    rule: 'Ein Feld noch mal zu zeichnen kostet einen Reservetropfen Tinte. Ist die Tinte leer, malst du mit Kreide fertig.',
+  },
   win: {
     titles: ['Großartig!', 'Sitzt!', 'Geschmeidig.', 'Saubere Lösung!', 'Messerscharf!'],
     time: 'Zeit',
@@ -115,6 +122,7 @@ export default {
     streak: 'Serie',
     personalBest: 'Neue Bestzeit',
     noHints: 'Makellos, ohne Tipps',
+    noHintsUsed: 'Ohne Tipps',
     freezeEarned: 'Serien-Joker verdient',
     share: 'Ergebnis teilen',
     copied: 'In die Zwischenablage kopiert',

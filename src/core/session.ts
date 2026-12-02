@@ -1,9 +1,12 @@
+import type { Ink } from './ink'
+
 /** Unfinished daily, so leaving the page neither loses the board nor resets the clock. */
 export interface DailySession<S> {
   state: S
   ms: number
   hints: number
   undos: number
+  ink?: Ink
 }
 
 const PREFIX = 'gridlet:session:'

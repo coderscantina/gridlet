@@ -8,8 +8,10 @@ import {
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server'
 import { cleanName, type Leaderboard, type LeaderboardEntry, type Player } from '@/core/contract'
+import { gradeOf, isRankedByInk } from '@/core/ink'
 import { isGameId, verifyDaily } from '@/core/verify'
 import type { GameId } from '@/core/registry'
+import type { TrailState } from '@/games/trail'
 import { rankKey, type Challenge, type Passkey, type Result, type Store } from './store'
 
 const HOUR = 3_600_000
@@ -135,11 +137,12 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
 
   async function ranked(results: Result[], firstRank: number, you?: string): Promise<LeaderboardEntry[]> {
     const names = new Map((await store.getPlayers(results.map((r) => r.playerId))).map((p) => [p.id, p.name]))
-    return results.map(({ playerId, ms, hints }, i) => ({
+    return results.map(({ playerId, ms, hints, grade }, i) => ({
       rank: firstRank + i,
       name: names.get(playerId) ?? '–',
       ms,
       hints,
+      grade,
       you: playerId === you,
     }))
   }
@@ -257,12 +260,19 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
       async ({ req, params: [game = '', day = ''] }) => {
         const { player } = await requireSession(req)
         if (!isGameId(game)) throw new HttpError(404, 'not-found')
-        const { ms, hints, undos, state } = await readBody(req)
+        const { ms, hints, undos, redraws, state } = await readBody(req)
         if (!isCount(ms, 999_999_999) || ms < MIN_SOLVE_MS || !isCount(hints, 9_999) || !isCount(undos, 1e6))
           throw new HttpError(400, 'bad-request')
+        if (redraws !== undefined && !isCount(redraws, 1e6)) throw new HttpError(400, 'bad-request')
         if (!isOpen(day, now())) throw new HttpError(422, 'day-closed')
         if (!verifyDaily(game, day, state)) throw new HttpError(422, 'not-solved')
-        await store.addResult({ playerId: player.id, game, day, ms, hints, undos, submittedAt: now() })
+        // An app from before there was ink doesn't count redraws. It lands in the middle.
+        const grade = !isRankedByInk(game, day)
+          ? undefined
+          : redraws === undefined
+            ? 'ink'
+            : gradeOf((state as TrailState).path.length, redraws)
+        await store.addResult({ playerId: player.id, game, day, ms, hints, undos, redraws, grade, submittedAt: now() })
         return done()
       },
     ],

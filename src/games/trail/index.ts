@@ -16,6 +16,7 @@ export const trail = defineGame<'trail', TrailPuzzle, TrailState>({
   initialState: () => ({ path: [] }),
   isSolved: (p, s) => s.path.length === p.size ** 2 && s.path.at(-1) === p.solution.at(-1),
   progress: (p, s) => s.path.length / p.size ** 2,
+  ink: { cells: (p) => p.size ** 2, drawn: (s) => s.path },
   hint(p, s) {
     const correct = s.path.findIndex((cell, i) => cell !== p.solution[i])
     const kept = correct === -1 ? s.path.length : correct

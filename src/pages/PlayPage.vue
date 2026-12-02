@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppControls from '@/components/AppControls.vue'
 import HapticSwitch from '@/components/HapticSwitch.vue'
+import InkGauge from '@/components/InkGauge.vue'
 import RulesDialog from '@/components/RulesDialog.vue'
 import WinDialog from '@/components/WinDialog.vue'
 import { Button } from '@/components/ui/button'
@@ -13,6 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { celebrate } from '@/core/confetti'
 import { dailyDifficulty, dailySeed } from '@/core/daily'
 import { feedback, WAVE_MS } from '@/core/feedback'
+import { draw, gradeOf, type Ink } from '@/core/ink'
 import { useOutbox } from '@/core/outbox'
 import { useProgress, type WinOutcome } from '@/core/progress'
 import { findGame } from '@/core/registry'
@@ -47,6 +49,11 @@ const state = shallowRef(session?.state ?? game.initialState(puzzle))
 const solved = ref(Boolean(earlier))
 const hints = ref(earlier?.hints ?? session?.hints ?? 0)
 const undos = ref(earlier?.undos ?? session?.undos ?? 0)
+const inkCells = game.ink?.cells(puzzle) ?? 0
+const ink = shallowRef<Ink>(session?.ink ?? { drawn: game.ink?.drawn(state.value) ?? [], redraws: earlier?.redraws ?? 0, slip: null })
+/** Undefined for games without ink, and for a daily solved before there was any. */
+const redraws = computed(() => (game.ink && (!earlier || earlier.redraws !== undefined) ? ink.value.redraws : undefined))
+const grade = computed(() => (redraws.value === undefined ? undefined : gradeOf(inkCells, redraws.value)))
 const history = shallowRef<unknown[]>([])
 const stopwatch = useStopwatch(earlier?.ms ?? session?.ms ?? 0)
 if (earlier) stopwatch.stop()
@@ -62,7 +69,13 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
 
 function persist() {
   if (!isDaily) return
-  saveSession(game.id, day, { state: state.value, ms: stopwatch.elapsed.value, hints: hints.value, undos: undos.value })
+  saveSession(game.id, day, {
+    state: state.value,
+    ms: stopwatch.elapsed.value,
+    hints: hints.value,
+    undos: undos.value,
+    ink: game.ink && ink.value,
+  })
 }
 
 function commit(next: unknown) {
@@ -71,7 +84,14 @@ function commit(next: unknown) {
   if (!solved.value && game.isSolved(puzzle, next)) win()
 }
 
+/** A change the player made on the board. Undo, hints and clearing go straight to `commit`, they cost no ink. */
+function play(next: unknown) {
+  if (game.ink) ink.value = draw(ink.value, game.ink.drawn(state.value), game.ink.drawn(next))
+  commit(next)
+}
+
 function checkpoint() {
+  ink.value = { ...ink.value, slip: null }
   history.value = [...history.value, state.value]
 }
 
@@ -91,6 +111,7 @@ function hint() {
   checkpoint()
   hints.value++
   feedback.hint()
+  if (game.ink) ink.value = { ...ink.value, drawn: [...new Set([...ink.value.drawn, ...game.ink.drawn(next)])] }
   commit(next)
 }
 
@@ -110,7 +131,7 @@ function win() {
     const box = boardWrap.value?.getBoundingClientRect()
     celebrate([...game.accent, '#ffffff', '#ff9f1c'], box && { x: box.left + box.width / 2, y: box.top + box.height / 2 })
   }, WAVE_MS)
-  const run = { ms: Math.round(stopwatch.elapsed.value), hints: hints.value, undos: undos.value }
+  const run = { ms: Math.round(stopwatch.elapsed.value), hints: hints.value, undos: undos.value, redraws: redraws.value }
   outcome.value = progress.recordWin(game.id, { seed, difficulty, ...run }, isDaily ? day : null)
   if (isDaily) outbox.submit(entry.id, day, { ...run, state: state.value })
   persist()
@@ -144,6 +165,7 @@ onMounted(() => boardWrap.value?.querySelector<HTMLElement>('[tabindex]')?.focus
 const winProps = computed(() => ({
   ms: earlier?.ms ?? stopwatch.elapsed.value,
   hints: hints.value,
+  grade: grade.value,
   streak: outcome.value?.streak ?? progress.streak(game.id).count,
   personalBest: outcome.value?.personalBest ?? false,
   earnedFreeze: outcome.value?.earnedFreeze ?? false,
@@ -151,7 +173,10 @@ const winProps = computed(() => ({
 </script>
 
 <template>
-  <div class="mx-auto flex h-dvh max-w-lg flex-col overflow-y-auto px-4 pt-[env(safe-area-inset-top)] pb-[max(1rem,env(safe-area-inset-bottom))]" :style="accent">
+  <div
+    class="mx-auto flex h-dvh max-w-lg flex-col overflow-y-auto px-4 pt-[env(safe-area-inset-top)] pb-[max(1rem,env(safe-area-inset-bottom))]"
+    :style="accent"
+  >
     <div data-shot="play-top" class="shrink-0 pb-3 sm:pb-4">
       <header class="flex items-center gap-2 py-3 sm:py-4">
         <Button as-child variant="ghost" size="icon" :aria-label="t('play.back')">
@@ -192,10 +217,19 @@ const winProps = computed(() => ({
       >
         <div class="h-full rounded-full bg-(--a) transition-[width] duration-300 ease-out" :style="{ width: `${fraction * 100}%` }" />
       </div>
+      <InkGauge v-if="redraws !== undefined" class="mt-3" :cells="inkCells" :redraws="redraws" />
     </div>
 
     <div ref="boardWrap" class="mt-2 flex min-h-64 flex-1 flex-col items-center justify-center [container-type:size]">
-      <component :is="game.board" :puzzle="puzzle" :state="state" :solved="solved" @update:state="commit" @checkpoint="checkpoint" />
+      <component
+        :is="game.board"
+        :puzzle="puzzle"
+        :state="state"
+        :solved="solved"
+        :dry="grade === 'chalk'"
+        @update:state="play"
+        @checkpoint="checkpoint"
+      />
     </div>
 
     <div v-if="earlier" class="mt-4 flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
@@ -203,7 +237,11 @@ const winProps = computed(() => ({
       <Button variant="accent" size="sm" @click="showWin = true">{{ t('play.seeResult') }}</Button>
     </div>
 
-    <div v-else data-shot="play-controls" class="mt-4 flex shrink-0 divide-x divide-line overflow-hidden rounded-xl bg-surface ring-1 ring-line">
+    <div
+      v-else
+      data-shot="play-controls"
+      class="mt-4 flex shrink-0 divide-x divide-line overflow-hidden rounded-xl bg-surface ring-1 ring-line"
+    >
       <Button variant="ghost" class="relative flex-1 rounded-none text-fg" :disabled="solved || !history.length" @click="undo">
         <Undo2 />
         {{ t('play.undo') }}

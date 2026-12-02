@@ -105,6 +105,13 @@ export default {
     solvedBanner: "You've solved today's {game}.",
     seeResult: 'See result',
   },
+  ink: {
+    stroke: 'One stroke',
+    ink: 'Ink',
+    chalk: 'Chalk',
+    left: '{left} of {reserve} spare drops left',
+    rule: 'Drawing a cell again costs a spare drop of ink. Run dry and you finish in chalk.',
+  },
   win: {
     titles: ['Brilliant!', 'Nailed it!', 'Smooth.', 'Clean solve!', 'Sharp!'],
     time: 'Time',
@@ -112,6 +119,7 @@ export default {
     streak: 'Streak',
     personalBest: 'New personal best',
     noHints: 'Flawless, no hints',
+    noHintsUsed: 'No hints',
     freezeEarned: 'Streak freeze earned',
     share: 'Share result',
     copied: 'Copied to clipboard',

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { CreateTableCommand, DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Leaderboard } from '@/core/contract'
+import type { Leaderboard, ResultInput } from '@/core/contract'
 import { dailyDifficulty, dailySeed } from '@/core/daily'
 import { generateTrail } from '@/games/trail/generator'
 import { createApp } from './app'
@@ -65,7 +65,7 @@ describe.each(stores)('API on the $name store', ({ open }) => {
         body: body === undefined ? undefined : JSON.stringify(body),
       }),
     )
-  const submit = (cookie: string, over: Partial<typeof run> | { state: unknown } = {}, on = day) =>
+  const submit = (cookie: string, over: Partial<ResultInput> = {}, on = day) =>
     call('PUT', `results/trail/${on}`, cookie, { ...run, ...over })
   const board = async (cookie = '') => (await (await call('GET', `leaderboards/trail/${day}`, cookie)).json()) as Leaderboard
 
@@ -93,6 +93,18 @@ describe.each(stores)('API on the $name store', ({ open }) => {
       [3, 'Bob', 20_000, true],
     ])
     expect(you?.rank).toBe(3)
+  })
+
+  it('ranks by ink before time, and puts apps that send no redraws in the middle', async () => {
+    const [ada, bob, cleo] = [await signUp('Ada'), await signUp('Bob'), await signUp('Cleo')]
+    await submit(ada, { ms: 10_000, redraws: 99 })
+    await submit(bob, { ms: 20_000 })
+    await submit(cleo, { ms: 90_000, redraws: 0 })
+    expect((await board()).top.map((e) => [e.name, e.grade])).toEqual([
+      ['Cleo', 'stroke'],
+      ['Bob', 'ink'],
+      ['Ada', 'chalk'],
+    ])
   })
 
   it('shows your own rank below the top ten', async () => {

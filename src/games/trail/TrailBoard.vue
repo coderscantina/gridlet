@@ -18,6 +18,8 @@ const { t } = useI18n()
 const STEP_MS = 26
 const BURST = Array.from({ length: 8 }, (_, k) => ({ dx: Math.cos((k * Math.PI) / 4) * 0.7, dy: Math.sin((k * Math.PI) / 4) * 0.7 }))
 
+const CHALK = mix('var(--color-fg)', 'var(--color-muted)', 0.4)
+
 const hit = ref<HTMLElement>()
 const dragging = ref(false)
 const pointer = ref<Point | null>(null)
@@ -38,14 +40,15 @@ const startCell = computed(() => props.puzzle.numbers.indexOf(1))
 
 const x = (cell: number) => colOf(cell, size.value) + 0.5
 const y = (cell: number) => rowOf(cell, size.value) + 0.5
-const colorAt = (i: number) => mix('var(--a)', 'var(--b)', i / Math.max(1, size.value ** 2 - 1))
+const colorAt = (i: number) => (props.dry ? CHALK : mix('var(--a)', 'var(--b)', i / Math.max(1, size.value ** 2 - 1)))
+const strokeAt = (i: number) => (props.dry ? 'url(#chalk)' : colorAt(i))
 /** Per-segment spacing of the win wave, so it finishes as the shell's chord lands. */
 const waveStep = computed(() => Math.min(STEP_MS, 700 / Math.max(1, path.value.length)))
 /** Delay for segment `i` (or path cell `i + 1`) so a routed move draws in order. */
 const delayOf = (i: number) => (i >= batchStart.value ? (i - batchStart.value) * STEP_MS : 0)
 
 const segments = computed(() =>
-  path.value.slice(1).map((to, i) => ({ key: `${path.value[i]}-${to}`, from: path.value[i]!, to, color: colorAt(i) })),
+  path.value.slice(1).map((to, i) => ({ key: `${path.value[i]}-${to}`, from: path.value[i]!, to, color: strokeAt(i) })),
 )
 
 const checkpoints = computed(() =>
@@ -244,6 +247,12 @@ function onKey(e: KeyboardEvent) {
       @lostpointercapture="onPointerUp"
     >
       <svg :viewBox="`0 0 ${size} ${size}`" class="absolute inset-0 size-full overflow-visible">
+        <defs>
+          <pattern id="chalk" width="0.13" height="0.13" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+            <rect width="0.13" height="0.13" :fill="mix(CHALK, 'var(--color-ink)', 0.3)" />
+            <rect width="0.13" height="0.075" :fill="CHALK" />
+          </pattern>
+        </defs>
         <g>
           <rect
             v-for="cell in cells"
@@ -293,7 +302,7 @@ function onKey(e: KeyboardEvent) {
             :y1="y(head)"
             :x2="tip.x"
             :y2="tip.y"
-            :stroke="colorAt(path.length)"
+            :stroke="strokeAt(path.length)"
             stroke-width="0.46"
             stroke-linecap="round"
           />
