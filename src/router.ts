@@ -30,7 +30,6 @@ export const router = createRouter({
             seed: Number.isSafeInteger(seed) && seed >= 0 ? seed : randomSeed(),
             level: isDifficulty(level) ? level : useSettings().value.trainDifficulty,
           },
-          replace: true,
         }
       },
     },
