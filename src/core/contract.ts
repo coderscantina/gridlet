@@ -1,5 +1,3 @@
-import type { Grade } from './ink'
-
 /** What the app and the API send each other. */
 
 export const NAME_MIN = 2
@@ -15,8 +13,8 @@ export interface ResultInput {
   ms: number
   hints: number
   undos: number
-  /** Cells drawn more than once. Only for games with ink. */
-  redraws?: number
+  /** Ink spent on redraws, for games with ink. */
+  drops?: number
   state: unknown
 }
 
@@ -25,8 +23,8 @@ export interface LeaderboardEntry {
   name: string
   ms: number
   hints: number
-  /** Only where the leaderboard counts it. */
-  grade?: Grade
+  /** Spent ink on redraws. With no hints either, the run was flawless. */
+  redrawn: boolean
   you: boolean
 }
 

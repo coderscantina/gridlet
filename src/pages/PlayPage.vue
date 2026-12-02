@@ -14,7 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { celebrate } from '@/core/confetti'
 import { dailyDifficulty, dailySeed } from '@/core/daily'
 import { feedback, WAVE_MS } from '@/core/feedback'
-import { draw, gradeOf, type Ink } from '@/core/ink'
+import { draw, dropsOf, freshInk, reserveOf, type Ink } from '@/core/ink'
 import { useOutbox } from '@/core/outbox'
 import { useProgress, type WinOutcome } from '@/core/progress'
 import { findGame } from '@/core/registry'
@@ -49,11 +49,10 @@ const state = shallowRef(session?.state ?? game.initialState(puzzle))
 const solved = ref(Boolean(earlier))
 const hints = ref(earlier?.hints ?? session?.hints ?? 0)
 const undos = ref(earlier?.undos ?? session?.undos ?? 0)
-const inkCells = game.ink?.cells(puzzle) ?? 0
-const ink = shallowRef<Ink>(session?.ink ?? { drawn: game.ink?.drawn(state.value) ?? [], redraws: earlier?.redraws ?? 0, slip: null })
-/** Undefined for games without ink, and for a daily solved before there was any. */
-const redraws = computed(() => (game.ink && (!earlier || earlier.redraws !== undefined) ? ink.value.redraws : undefined))
-const grade = computed(() => (redraws.value === undefined ? undefined : gradeOf(inkCells, redraws.value)))
+const reserve = game.ink ? reserveOf(game.ink.cells(puzzle)) : 0
+const ink = shallowRef<Ink>(session?.ink ?? freshInk(game.ink?.drawn(state.value)))
+const drops = computed(() => earlier?.drops ?? dropsOf(ink.value))
+const dry = computed(() => reserve > 0 && drops.value >= reserve)
 const history = shallowRef<unknown[]>([])
 const stopwatch = useStopwatch(earlier?.ms ?? session?.ms ?? 0)
 if (earlier) stopwatch.stop()
@@ -101,6 +100,7 @@ function undo() {
   history.value = history.value.slice(0, -1)
   undos.value++
   feedback.back()
+  ink.value = { ...ink.value, back: true }
   commit(previous)
 }
 
@@ -119,6 +119,7 @@ function reset() {
   if (solved.value) return
   checkpoint()
   feedback.back()
+  ink.value = { ...ink.value, back: true }
   commit(game.initialState(puzzle))
 }
 
@@ -131,7 +132,7 @@ function win() {
     const box = boardWrap.value?.getBoundingClientRect()
     celebrate([...game.accent, '#ffffff', '#ff9f1c'], box && { x: box.left + box.width / 2, y: box.top + box.height / 2 })
   }, WAVE_MS)
-  const run = { ms: Math.round(stopwatch.elapsed.value), hints: hints.value, undos: undos.value, redraws: redraws.value }
+  const run = { ms: Math.round(stopwatch.elapsed.value), hints: hints.value, undos: undos.value, drops: game.ink && drops.value }
   outcome.value = progress.recordWin(game.id, { seed, difficulty, ...run }, isDaily ? day : null)
   if (isDaily) outbox.submit(entry.id, day, { ...run, state: state.value })
   persist()
@@ -165,7 +166,8 @@ onMounted(() => boardWrap.value?.querySelector<HTMLElement>('[tabindex]')?.focus
 const winProps = computed(() => ({
   ms: earlier?.ms ?? stopwatch.elapsed.value,
   hints: hints.value,
-  grade: grade.value,
+  drops: drops.value,
+  dry: dry.value,
   streak: outcome.value?.streak ?? progress.streak(game.id).count,
   personalBest: outcome.value?.personalBest ?? false,
   earnedFreeze: outcome.value?.earnedFreeze ?? false,
@@ -217,7 +219,7 @@ const winProps = computed(() => ({
       >
         <div class="h-full rounded-full bg-(--a) transition-[width] duration-300 ease-out" :style="{ width: `${fraction * 100}%` }" />
       </div>
-      <InkGauge v-if="redraws !== undefined" class="mt-3" :cells="inkCells" :redraws="redraws" />
+      <InkGauge v-if="reserve" class="mt-3" :reserve="reserve" :drops="drops" :flawless="!hints && !drops" :solved="solved" />
     </div>
 
     <div ref="boardWrap" class="mt-2 flex min-h-64 flex-1 flex-col items-center justify-center [container-type:size]">
@@ -226,7 +228,7 @@ const winProps = computed(() => ({
         :puzzle="puzzle"
         :state="state"
         :solved="solved"
-        :dry="grade === 'chalk'"
+        :dry="dry"
         @update:state="play"
         @checkpoint="checkpoint"
       />

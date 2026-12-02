@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { useClipboard, useTransition } from '@vueuse/core'
-import { ArrowRight, Check, Share2, Snowflake, Sparkles, Trophy } from 'lucide-vue-next'
+import { ArrowRight, Check, Droplet, Lightbulb, Pencil, Share2, Snowflake, Sparkles, Trophy } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import type { Grade } from '@/core/ink'
 import { games, type Game } from '@/core/registry'
 import { useProgress } from '@/core/progress'
 import type { Difficulty, Mode } from '@/core/types'
 import { formatTime } from '@/lib/utils'
-import GradeIcon from './GradeIcon.vue'
 import LeaderboardPanel from './LeaderboardPanel.vue'
 import StreakFlame from './StreakFlame.vue'
 import WeekStrip from './WeekStrip.vue'
@@ -23,7 +21,9 @@ const props = defineProps<{
   seed: number
   ms: number
   hints: number
-  grade?: Grade
+  /** Ink spent on redraws. */
+  drops: number
+  dry: boolean
   streak: number
   personalBest: boolean
   earnedFreeze: boolean
@@ -50,24 +50,27 @@ const shownStreak = useTransition(
 
 const upNext = computed(() => games.filter((g) => g.id !== props.game.id && !progress.dailyResult(g.id)))
 
-/** Only a run without redraws is flawless, where those count. */
-const noHints = computed(() => t(!props.grade || props.grade === 'stroke' ? 'win.noHints' : 'win.noHintsUsed'))
-
-const gradeEmoji = { stroke: '🖌️', ink: '💧', chalk: '✏️' } satisfies Record<Grade, string>
+const flawless = computed(() => !props.hints && !props.drops)
+/** What kept the run from being flawless. */
+const flaws = computed(() => [
+  ...(props.hints ? [{ icon: Lightbulb, emoji: '💡', label: t('play.hints', props.hints) }] : []),
+  ...(props.dry
+    ? [{ icon: Pencil, emoji: '✏️', label: t('ink.chalk') }]
+    : props.drops
+      ? [{ icon: Droplet, emoji: '💧', label: t('ink.redrawn') }]
+      : []),
+])
 
 async function share() {
-  const ink = props.grade ? ` · ${gradeEmoji[props.grade]} ${t(`ink.${props.grade}`)}` : ''
+  const quality = flawless.value ? [`✨ ${t('win.flawless')}`] : flaws.value.map(({ emoji, label }) => `${emoji} ${label}`)
+  const result = [`⏱ ${formatTime(props.ms)}`, ...quality].join(' · ')
   const name = t(`games.${props.game.id}.name`)
   const lines =
     props.mode === 'daily'
-      ? [
-          `${t('app.name')} · ${name} #${props.dayNumber}`,
-          `⏱ ${formatTime(props.ms)} · ${props.hints ? `💡 ${t('play.hints', props.hints)}` : `✨ ${noHints}`}${ink}`,
-          `🔥 ${t('win.shareStreak', { n: props.streak })}`,
-        ]
+      ? [`${t('app.name')} · ${name} #${props.dayNumber}`, result, `🔥 ${t('win.shareStreak', { n: props.streak })}`]
       : [
           `${t('app.name')} · ${name} ${t('win.shareTraining')} (${t(`difficulty.${props.difficulty}`)})`,
-          `⏱ ${formatTime(props.ms)}${ink}`,
+          result,
           t('win.challenge'),
           `${location.origin}/play/${props.game.id}/train?seed=${props.seed}&level=${props.difficulty}`,
         ]
@@ -100,20 +103,17 @@ async function share() {
             <Trophy class="size-4" />{{ t('win.personalBest') }}
           </span>
           <span
-            v-if="grade"
-            class="inline-flex animate-rise items-center gap-1.5 rounded-lg px-3 py-1.5"
-            :class="grade === 'chalk' ? 'bg-raised text-muted' : 'bg-(--a)/15 text-(--a)'"
-          >
-            <GradeIcon :grade="grade" class="size-4" />{{ t(`ink.${grade}`) }}
-          </span>
-          <span
-            v-if="!hints"
+            v-if="flawless"
             class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-success/15 px-3 py-1.5 text-success [animation-delay:120ms]"
           >
-            <Sparkles class="size-4" />{{ noHints }}
+            <Sparkles class="size-4" />{{ t('win.flawless') }}
           </span>
-          <span v-else class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-raised px-3 py-1.5 text-muted">
-            {{ t('play.hints', hints) }}
+          <span
+            v-for="flaw in flaws"
+            :key="flaw.label"
+            class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-raised px-3 py-1.5 text-muted"
+          >
+            <component :is="flaw.icon" class="size-4" />{{ flaw.label }}
           </span>
           <span
             v-if="earnedFreeze"

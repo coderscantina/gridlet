@@ -79,7 +79,7 @@ describe.each(stores)('API on the $name store', ({ open }) => {
     expect((await board()).players).toBe(0)
   })
 
-  it('ranks by hints, then time, and keeps the first result', async () => {
+  it('ranks by flaws, then time, and keeps the first result', async () => {
     const [ada, bob, cleo] = [await signUp('Ada'), await signUp('Bob'), await signUp('Cleo')]
     expect((await submit(ada, { ms: 90_000 })).status).toBe(204)
     expect((await submit(bob, { ms: 20_000, hints: 1 })).status).toBe(204)
@@ -95,16 +95,12 @@ describe.each(stores)('API on the $name store', ({ open }) => {
     expect(you?.rank).toBe(3)
   })
 
-  it('ranks by ink before time, and puts apps that send no redraws in the middle', async () => {
-    const [ada, bob, cleo] = [await signUp('Ada'), await signUp('Bob'), await signUp('Cleo')]
-    await submit(ada, { ms: 10_000, redraws: 99 })
-    await submit(bob, { ms: 20_000 })
-    await submit(cleo, { ms: 90_000, redraws: 0 })
-    expect((await board()).top.map((e) => [e.name, e.grade])).toEqual([
-      ['Cleo', 'stroke'],
-      ['Bob', 'ink'],
-      ['Ada', 'chalk'],
-    ])
+  it('weighs hints against redraws, and charges half the ink to apps that send none', async () => {
+    const players = { Ada: { hints: 3, drops: 0 }, Bob: {}, Cleo: { drops: 1 }, Dan: { hints: 1, drops: 0 }, Eve: { drops: 0 } }
+    for (const [name, over] of Object.entries(players)) await submit(await signUp(name), over)
+    const { top } = await board()
+    expect(top.map((e) => e.name)).toEqual(['Eve', 'Cleo', 'Dan', 'Bob', 'Ada'])
+    expect(top.map((e) => e.redrawn)).toEqual([false, true, false, true, false])
   })
 
   it('shows your own rank below the top ten', async () => {

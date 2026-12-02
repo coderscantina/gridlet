@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Lightbulb } from 'lucide-vue-next'
+import { Droplet, Lightbulb, Sparkles } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
@@ -7,7 +7,6 @@ import { useOutbox } from '@/core/outbox'
 import { useLeaderboard } from '@/core/queries'
 import type { GameId } from '@/core/registry'
 import { formatTime } from '@/lib/utils'
-import GradeIcon from './GradeIcon.vue'
 
 const props = defineProps<{ game: GameId; day: string }>()
 const { t } = useI18n()
@@ -56,18 +55,23 @@ async function retry() {
           entry.rank
         }}</span>
         <span class="min-w-0 flex-1 truncate"><bdi>{{ entry.name }}</bdi></span>
+        <span v-if="!entry.hints && !entry.redrawn" class="text-(--a)">
+          <Sparkles class="size-4" aria-hidden="true" />
+          <span class="sr-only">{{ t('win.flawless') }}</span>
+        </span>
         <span v-if="entry.hints" class="flex items-center gap-1 text-sm text-muted">
           <Lightbulb class="size-3.5" aria-hidden="true" />
           <span aria-hidden="true">{{ entry.hints }}</span>
           <span class="sr-only">{{ t('play.hints', entry.hints) }}</span>
         </span>
-        <span v-if="entry.grade" :class="entry.grade === 'chalk' ? 'text-muted' : 'text-(--a)'">
-          <GradeIcon :grade="entry.grade" class="size-4" />
-          <span class="sr-only">{{ t(`ink.${entry.grade}`) }}</span>
+        <span v-if="entry.redrawn" class="text-muted">
+          <Droplet class="size-3.5" aria-hidden="true" />
+          <span class="sr-only">{{ t('ink.redrawn') }}</span>
         </span>
         <span class="w-14 shrink-0 text-right">{{ formatTime(entry.ms) }}</span>
       </li>
     </ol>
+    <p v-if="rows.length" class="mt-3 text-xs text-muted">{{ t('leaderboard.order') }}</p>
 
     <div v-else class="mt-2 grid gap-1.5" aria-hidden="true">
       <span v-for="i in 3" :key="i" class="h-7.5 animate-pulse rounded-lg bg-raised" />

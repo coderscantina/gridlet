@@ -1,4 +1,3 @@
-import { grades, type Grade } from '@/core/ink'
 import type { Player } from '@/core/contract'
 import type { GameId } from '@/core/registry'
 
@@ -20,9 +19,8 @@ export interface Result {
   ms: number
   hints: number
   undos: number
-  redraws?: number
-  /** Set on every result of a daily that ranks by ink, and on no other. */
-  grade?: Grade
+  /** Ink spent on redraws, at most the reserve. Missing on results from before there was ink. */
+  drops?: number
   submittedAt: number
 }
 
@@ -55,15 +53,18 @@ export interface Store {
   countResults(game: GameId, day: string, than?: Result): Promise<number>
 }
 
+/** A hint weighs as much as this many drops of ink. */
+const HINT_DROPS = 5
+
+/** Redraws count from this daily on, so nobody's earlier result moves. */
+const INK_FROM = '2026-12-04'
+export const countsInk = (day: string) => day >= INK_FROM
+
 /**
- * Sorts results as text, best first: fewest hints, then the ink grade where it counts, then time, then whoever was there first.
- * The player id at the end keeps two results from ever being equal.
+ * Sorts results as text, best first: fewest hints and redraws, weighed into one number that nobody gets
+ * to see, then time, then whoever was there first. The player id at the end keeps two results from ever being equal.
  */
-export const rankKey = ({ hints, grade, ms, submittedAt, playerId }: Result) =>
-  [
-    String(hints).padStart(4, '0'),
-    ...(grade ? [grades.indexOf(grade)] : []),
-    String(ms).padStart(9, '0'),
-    String(submittedAt).padStart(13, '0'),
-    playerId,
-  ].join('#')
+export const rankKey = ({ day, hints, drops = 0, ms, submittedAt, playerId }: Result) => {
+  const flaws = countsInk(day) ? String(hints * HINT_DROPS + drops).padStart(5, '0') : String(hints).padStart(4, '0')
+  return [flaws, String(ms).padStart(9, '0'), String(submittedAt).padStart(13, '0'), playerId].join('#')
+}
