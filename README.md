@@ -4,7 +4,7 @@ Seven small logic puzzles. A fresh set every morning, endless practice in betwee
 
 **Play: [gridlet.coderscantina.com](https://gridlet.coderscantina.com)**
 
-![Gridlet on a phone: home, Fuse and Weave](docs/screenshots.png)
+![Gridlet on a phone: home, Perch and Pack](docs/screenshots.png)
 
 Built for the phone first. Install it (the Install button on Android, Share → Add to Home Screen on iPhone) and it opens full screen, works offline and buzzes along with every move. Practice needs no account. Dailies do, because they have a leaderboard: pick a nickname and confirm with a passkey. No email, no password, no ads.
 
