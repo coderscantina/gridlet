@@ -1,5 +1,5 @@
 // Offline support: every puzzle is generated on the device, so the app shell is all it needs.
-const CACHE = 'gridlet-v1'
+const CACHE = 'gridlet-v2'
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png']
 
 self.addEventListener('install', (event) => {
@@ -17,7 +17,7 @@ self.addEventListener('activate', (event) => {
 })
 
 const store = (request, response) => {
-  if (response.ok || response.type === 'opaque') caches.open(CACHE).then((cache) => cache.put(request, response))
+  if (response.ok) caches.open(CACHE).then((cache) => cache.put(request, response))
 }
 
 self.addEventListener('fetch', (event) => {
@@ -41,8 +41,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Hashed bundles and fonts never change: cache first.
-  const immutable = (url.origin === location.origin && url.pathname.startsWith('/assets/')) || /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)
-  if (immutable) {
+  if (url.origin === location.origin && url.pathname.startsWith('/assets/')) {
     event.respondWith(
       caches.match(request).then(
         (hit) =>

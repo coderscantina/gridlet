@@ -193,7 +193,7 @@ const winProps = computed(() => ({
             {{ isDaily ? t('mode.daily', { n: puzzleNumber(day) }) : t('mode.train') }} · {{ t(`difficulty.${difficulty}`) }}
           </p>
         </div>
-        <span class="px-2 font-display text-xl font-semibold tabular-nums" role="timer" :aria-label="t('play.timer')">
+        <span class="px-2 font-display text-xl font-bold tabular-nums" role="timer" :aria-label="t('play.timer')">
           {{ formatTime(stopwatch.elapsed.value) }}
         </span>
         <Button variant="ghost" size="icon" :aria-label="t('play.howToPlay')" @click="showRules = true">
