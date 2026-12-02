@@ -19,9 +19,9 @@ export function pointOnGrid(el: HTMLElement, e: PointerEvent, rows: number, cols
   const rawY = ((e.clientY - box.top) / box.height) * rows
   const x = clamp(rawX, cols)
   const y = clamp(rawY, rows)
-  const fx = x === rawX ? x % 1 : 0.5
-  const fy = y === rawY ? y % 1 : 0.5
-  const settled = fx >= inset && fx <= 1 - inset && fy >= inset && fy <= 1 - inset
+  // The grid's outer edges have no neighbour to clip.
+  const inside = (v: number, max: number) => (v < 1 || v % 1 >= inset) && (v >= max - 1 || v % 1 <= 1 - inset)
+  const settled = inside(x, cols) && inside(y, rows)
   return { x, y, cell: Math.floor(y) * cols + Math.floor(x), settled }
 }
 
@@ -54,6 +54,32 @@ export function cellsAlong(from: { x: number; y: number }, to: { x: number; y: n
     out.push(cy * cols + cx)
   }
   return out
+}
+
+/** Where a drag is, and how far its cells have been reported. */
+export interface Track {
+  x: number
+  y: number
+  /** The last cell reported. */
+  last: number
+  /** A cell the finger is in without having settled there. */
+  held: number | null
+}
+
+/**
+ * Moves the track to `point` and returns the cells entered on the way, each sharing an edge with the one
+ * before. A cell the finger only grazes counts once the finger goes on from there, so a rounded corner
+ * keeps its corner cell, and not at all when the finger turns back.
+ */
+export function advance(track: Track, point: GridPoint, cols: number): number[] {
+  const cells = cellsAlong(track, point, cols)
+  if (track.held !== null && cells[0] === track.last) cells.shift()
+  else if (track.held !== null) cells.unshift(track.held)
+  track.held = point.settled ? null : (cells.pop() ?? null)
+  track.last = cells.at(-1) ?? track.last
+  track.x = point.x
+  track.y = point.y
+  return cells
 }
 
 /** Pointer samples since the last event, so a fast flick between frames still traces its real path. */

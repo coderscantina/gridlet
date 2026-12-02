@@ -9,10 +9,9 @@ export interface Point {
 /** Extra steps a route may take beyond the straight distance before it feels like the game is playing itself. */
 const MAX_DETOUR = 4
 
-/** Steps the line catches up once the finger has run over it: just enough to forgive clipping a corner. */
-const MAX_REJOIN = 2
-
 const center = (cell: number, size: number): Point => ({ x: colOf(cell, size) + 0.5, y: rowOf(cell, size) + 0.5 })
+/** Steps between two cells on an empty grid. */
+const steps = (a: number, b: number, size: number) => Math.abs(rowOf(a, size) - rowOf(b, size)) + Math.abs(colOf(a, size) - colOf(b, size))
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
 /** Next checkpoint number the line has to reach. */
@@ -59,7 +58,7 @@ function extend(path: number[], goal: number, parent: Map<number, number>) {
 }
 
 /**
- * Where the line goes when the pointer is over `target`: the shortest legal way there, or as close
+ * Where the line goes when a press lands on `target`: the shortest legal way there, or as close
  * to the pointer as it can get when the target is out of reach or only reachable by a long detour.
  * Null means the line stays put, which it always does over its own cells.
  */
@@ -68,8 +67,7 @@ export function steer(puzzle: TrailPuzzle, adj: number[][], path: number[], targ
   if (path.includes(target)) return null
 
   const { parent, depth } = explore(puzzle, adj, path)
-  const reach =
-    Math.abs(rowOf(target, puzzle.size) - rowOf(head, puzzle.size)) + Math.abs(colOf(target, puzzle.size) - colOf(head, puzzle.size))
+  const reach = steps(head, target, puzzle.size)
   let goal: number | undefined = (depth.get(target) ?? Infinity) <= reach + MAX_DETOUR ? target : undefined
   if (goal === undefined) {
     let best = distance(center(head, puzzle.size), pointer) - 0.35
@@ -85,9 +83,14 @@ export function steer(puzzle: TrailPuzzle, adj: number[][], path: number[], targ
   return goal === undefined ? null : extend(path, goal, parent)
 }
 
-/** Like `steer`, for a finger that ran over the line: only picks up again next to the head, never by a longer route. */
-export function rejoin(puzzle: TrailPuzzle, adj: number[][], path: number[], target: number): number[] | null {
-  if (path.includes(target)) return null
+/**
+ * Where the line goes when a drag enters `cell`: one step back when it is the cell before the head, or
+ * straight there when nothing is in the way. Null means the line stays put: it never draws a detour,
+ * and crossing it elsewhere doesn't shorten it.
+ */
+export function follow(puzzle: TrailPuzzle, adj: number[][], path: number[], cell: number): number[] | null {
+  if (cell === path.at(-2)) return path.slice(0, -1)
+  if (path.includes(cell)) return null
   const { parent, depth } = explore(puzzle, adj, path)
-  return (depth.get(target) ?? Infinity) <= MAX_REJOIN ? extend(path, target, parent) : null
+  return depth.get(cell) === steps(path.at(-1)!, cell, puzzle.size) ? extend(path, cell, parent) : null
 }

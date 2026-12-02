@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { adjacency, type TrailPuzzle } from './generator'
-import { rejoin, steer } from './routing'
+import { follow, steer } from './routing'
 
 // 0 1 2
 // 3 4 5
@@ -28,13 +28,21 @@ describe('steer', () => {
   })
 })
 
-describe('rejoin', () => {
-  it('catches up when the finger only clipped the line', () => {
-    expect(rejoin(puzzle, adj, [0, 1, 2, 5], 4)).toEqual([0, 1, 2, 5, 4])
-    expect(rejoin(puzzle, adj, [0, 1, 4], 2)).toEqual([0, 1, 4, 5, 2])
+describe('follow', () => {
+  it('goes back one cell at a time', () => {
+    expect(follow(puzzle, adj, [0, 1, 2, 5, 4], 5)).toEqual([0, 1, 2, 5])
   })
 
-  it('waits when the finger comes out far from the head', () => {
-    expect(rejoin(puzzle, adj, [0, 1, 2, 5], 6)).toBeNull()
+  it('keeps the line when the finger crosses it elsewhere', () => {
+    expect(follow(puzzle, adj, [0, 1, 2, 5, 4], 1)).toBeNull()
+  })
+
+  it('catches up with a finger it can reach straight', () => {
+    expect(follow(puzzle, adj, [0, 1, 2], 4)).toEqual([0, 1, 2, 5, 4])
+  })
+
+  it('waits when the only way leads around the line', () => {
+    const open: TrailPuzzle = { ...puzzle, numbers: [0, 1, 0, 0, 0, 0, 0, 0, 0] }
+    expect(follow(open, adj, [1, 4, 5], 3)).toBeNull()
   })
 })

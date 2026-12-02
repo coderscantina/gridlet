@@ -3,11 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
-import { cellsAlong, mix, pointOnGrid, samples, type GridPoint } from '@/core/gridPointer'
+import { advance, mix, pointOnGrid, samples, type Track } from '@/core/gridPointer'
 import type { BoardEmits, BoardProps } from '@/core/types'
 import { colOf, rowOf } from '@/lib/grid'
 import { adjacency, type TrailPuzzle } from './generator'
-import { expectedAfter, rejoin, steer, type Point } from './routing'
+import { expectedAfter, follow, steer, type Point } from './routing'
 import type { TrailState } from '.'
 
 const props = defineProps<BoardProps<TrailPuzzle, TrailState>>()
@@ -21,8 +21,6 @@ const BURST = Array.from({ length: 8 }, (_, k) => ({ dx: Math.cos((k * Math.PI) 
 const hit = ref<HTMLElement>()
 const dragging = ref(false)
 const pointer = ref<Point | null>(null)
-/** The finger ran over the line. The line waits until the finger is back at its head. */
-const astray = ref(false)
 const shaking = ref(false)
 const blockedCell = ref<number | null>(null)
 /** Index of the first segment of the latest multi-cell move; later segments draw in one after another. */
@@ -91,7 +89,7 @@ const tip = computed<Point | null>(() => {
   const r = rowOf(head.value, size.value) + (horizontal ? 0 : Math.sign(dy))
   const c = colOf(head.value, size.value) + (horizontal ? Math.sign(dx) : 0)
   const inside = r >= 0 && c >= 0 && r < size.value && c < size.value
-  const open = !astray.value && inside && canEnter(head.value, r * size.value + c)
+  const open = inside && canEnter(head.value, r * size.value + c)
   const length = open ? Math.min(reach, 0.85) : Math.min(reach * 0.12, 0.1)
   return horizontal ? { x: from.x + Math.sign(dx) * length, y: from.y } : { x: from.x, y: from.y + Math.sign(dy) * length }
 })
@@ -135,12 +133,8 @@ let rejected: number | null = null
 /** The line can't follow the finger; it bumps once, not on every cell the finger moves on. */
 let blocked = false
 
-/** One step toward `cell` from `current`: shakes once on an out-of-order checkpoint. Returns the new path or null. */
-function steerFrom(current: number[], cell: number, point: Point): number[] | null {
-  if (cell === current.at(-1)) astray.value = false
-  else if (current.includes(cell)) astray.value = true
-  const next = astray.value ? rejoin(props.puzzle, adj.value, current, cell) : steer(props.puzzle, adj.value, current, cell, point)
-  if (next) astray.value = false
+/** Reports why the line can't take `cell`: shakes on an out-of-order checkpoint, bumps on anything else. */
+function report(current: number[], cell: number, next: number[] | null) {
   const num = props.puzzle.numbers[cell]!
   const outOfOrder = num > 0 && num !== expectedAfter(props.puzzle, current) && !current.includes(cell)
   if (outOfOrder && rejected !== cell && (!next || next.at(-1) !== cell)) reject(cell)
@@ -148,11 +142,9 @@ function steerFrom(current: number[], cell: number, point: Point): number[] | nu
   const wasBlocked = blocked
   blocked = !next && cell !== current.at(-1)
   if (blocked && !wasBlocked && !outOfOrder) feedback.bump()
-  return next
 }
 
-/** Last pointer position the line has followed, so each move walks the cells crossed since then. */
-let followed: GridPoint | null = null
+let track: Track | null = null
 
 function onPointerDown(e: PointerEvent) {
   // A second finger or a right click must not cut the line.
@@ -160,15 +152,16 @@ function onPointerDown(e: PointerEvent) {
   const point = pointOnGrid(hit.value, e, size.value, size.value)
   hit.value.setPointerCapture(e.pointerId)
   dragging.value = true
-  pointer.value = followed = point
+  pointer.value = point
+  track = { x: point.x, y: point.y, last: point.cell, held: null }
   rejected = null
   blocked = false
-  astray.value = false
   fresh = true
   if (path.value.length) {
-    // Only a press cuts the line back. Dragging over it never does.
+    // A press cuts the line back to any of its cells. A drag only goes back along it, see `follow`.
     const at = path.value.indexOf(point.cell)
-    const next = at === -1 ? steerFrom(path.value, point.cell, point) : path.value.slice(0, at + 1)
+    const next = at === -1 ? steer(props.puzzle, adj.value, path.value, point.cell, point) : path.value.slice(0, at + 1)
+    report(path.value, point.cell, next)
     if (next && next.length !== path.value.length) apply(next)
     return
   }
@@ -177,25 +170,19 @@ function onPointerDown(e: PointerEvent) {
   reject(startCell.value)
 }
 
-/**
- * Walks the cells the finger crossed since the last event, in order, so the line takes the
- * route the player drew. Routing only fills in where that track is blocked or skips cells.
- */
+/** Walks the cells the finger crossed since the last event, in order, so the line takes the route the player drew. */
 function onPointerMove(e: PointerEvent) {
-  if (!e.isPrimary || !dragging.value || props.solved || !hit.value || !followed || !livePath().length) return
+  if (!e.isPrimary || !dragging.value || props.solved || !hit.value || !track || !livePath().length) return
   const el = hit.value
   const start = livePath()
   let current = start
   for (const sample of samples(e)) {
     const point = pointOnGrid(el, sample, size.value, size.value)
     pointer.value = point
-    const crossed = cellsAlong(followed, point, size.value)
-    if (!point.settled && crossed.at(-1) === point.cell) crossed.pop()
-    if (!crossed.length) continue
-    followed = point
-    for (const cell of crossed) {
-      const at = cell === point.cell ? point : { x: x(cell), y: y(cell) }
-      current = steerFrom(current, cell, at) ?? current
+    for (const cell of advance(track, point, size.value)) {
+      const next = follow(props.puzzle, adj.value, current, cell)
+      report(current, cell, next)
+      current = next ?? current
     }
   }
   if (current !== start) apply(current)
@@ -204,7 +191,7 @@ function onPointerMove(e: PointerEvent) {
 function onPointerUp(e: PointerEvent) {
   if (!e.isPrimary) return
   dragging.value = false
-  pointer.value = followed = null
+  pointer.value = track = null
 }
 
 watch(
