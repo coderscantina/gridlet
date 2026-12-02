@@ -24,7 +24,7 @@ function install() {
 <template>
   <Button v-if="mode" variant="ghost" size="sm" @click="install">
     <Download />
-    {{ t('install.button') }}
+    <span class="max-sm:sr-only">{{ t('install.button') }}</span>
   </Button>
   <Dialog v-model:open="showSteps">
     <DialogContent>

@@ -6,7 +6,7 @@ Four small logic puzzles. A fresh set every morning, endless practice in between
 
 ![Gridlet on a phone: home, Fuse and Weave](docs/screenshots.png)
 
-Built for the phone first. Install it (the Install button on Android, Share → Add to Home Screen on iPhone) and it opens full screen, works offline and buzzes along with every move. Progress lives on your device: no account, no ads.
+Built for the phone first. Install it (the Install button on Android, Share → Add to Home Screen on iPhone) and it opens full screen, works offline and buzzes along with every move. Practice needs no account. Dailies do, because they have a leaderboard: pick a nickname and confirm with a passkey. No email, no password, no ads.
 
 ## The games
 
@@ -24,6 +24,9 @@ Stuck? Hints show the next correct step. In Fuse a hint first steps back over mo
 - **Daily puzzles** are seeded from `game:YYYY-MM-DD`, so everyone gets the same board on the same day. Difficulty ramps through the week: easy Monday, medium Tuesday to Thursday, hard Friday to Sunday.
 - **Practice** uses a random seed that lives in the URL, so sharing the link challenges a friend to the same puzzle.
 - **Streaks** grow with every solved daily. Seven days in a row earn a freeze (up to two) that covers a missed day.
+- **Leaderboards** rank each daily by fewest hints, then time. The server rebuilds the day's puzzle and checks the finished board, so an unsolved board can't get in. It can't check the clock, which runs on the player's device.
+- **Offline results** wait on the device and are sent later. A daily stays open for two days after it has ended everywhere.
+- **What is stored**: the server keeps the nickname, the public half of the passkey and the daily results. Deleting the account deletes all of it. Streaks and practice stay on the device.
 - **Generators** are deterministic and checked by tests: Trail and Plots by a solver that proves a unique solution, Fuse by building each board backwards from a single tile so a solution always exists.
 
 ## Development
@@ -37,12 +40,20 @@ bun run test        # generator and rules tests
 bun run typecheck
 bun run lint
 bun run build       # static site in dist/
+bun run build:api   # Lambda bundle in dist-api/
+```
+
+`bun run dev` also runs the API under `/api`, with a store that forgets everything on restart. The API tests run against that store, and against DynamoDB too when you give them one:
+
+```sh
+docker run --rm -p 8000:8000 amazon/dynamodb-local
+DYNAMODB_ENDPOINT=http://localhost:8000 bun run test
 ```
 
 ### Adding a game
 
 1. Create `src/games/<id>/` with a generator, a board component and an `index.ts` that calls `defineGame` (see `src/core/types.ts`).
-2. Add it to `games` in `src/core/registry.ts`.
+2. Add it to `games` in `src/core/registry.ts`, and write a `verify.ts` that checks a finished board for the leaderboard. Register it in `src/core/verify.ts`.
 3. Add `games.<id>` strings to `src/i18n/en.ts` and `de.ts`, and a drawing to `src/components/GameArt.vue`.
 
 The shell (`src/pages/PlayPage.vue`) owns the timer, undo, hints, saving, streaks and the win screen. A board only renders `puzzle` and `state`, and emits `update:state`, plus `checkpoint` before each gesture so undo has a point to return to.
@@ -51,7 +62,9 @@ Look and feel rules live in [docs/design.md](docs/design.md).
 
 ## Deployment
 
-Every push to `main` runs lint, tests and the build, then syncs `dist/` to a private S3 bucket behind CloudFront ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)). Hashed bundles are cached for a year; everything else revalidates on each visit. The bucket, distribution and the GitHub OIDC deploy role are defined in [infra/template.yaml](infra/template.yaml).
+Every push to `main` runs lint, tests and the build, then updates the API's Lambda and syncs `dist/` to a private S3 bucket behind CloudFront ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)). Hashed bundles are cached for a year; everything else revalidates on each visit. The bucket, distribution, Lambda, DynamoDB table and the GitHub OIDC deploy role are defined in [infra/template.yaml](infra/template.yaml). The workflow doesn't touch that stack, so update it by hand before pushing code that needs the change.
+
+Passkeys are tied to the domain. Moving Gridlet to another one locks every player out.
 
 ## License
 

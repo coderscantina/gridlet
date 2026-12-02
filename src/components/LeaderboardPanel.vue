@@ -1,0 +1,71 @@
+<script setup lang="ts">
+import { Lightbulb } from 'lucide-vue-next'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Button } from '@/components/ui/button'
+import { useOutbox } from '@/core/outbox'
+import { useLeaderboard } from '@/core/queries'
+import type { GameId } from '@/core/registry'
+import { formatTime } from '@/lib/utils'
+
+const props = defineProps<{ game: GameId; day: string }>()
+const { t } = useI18n()
+const outbox = useOutbox()
+
+const waiting = computed(() => outbox.isWaiting(props.game, props.day))
+/** Asks only once the player's own result has arrived, so they never see a board without themselves. */
+const { data, isError, refetch } = useLeaderboard(props.game, props.day, () => !waiting.value)
+
+const rows = computed(() => {
+  if (!data.value) return []
+  const { top, you } = data.value
+  return you && !top.some((e) => e.you) ? [...top, you] : top
+})
+const failed = computed(() => !data.value && (isError.value || waiting.value))
+
+async function retry() {
+  await outbox.flush()
+  if (!waiting.value) await refetch()
+}
+</script>
+
+<template>
+  <section class="rounded-2xl bg-raised/60 p-4 text-left ring-1 ring-line">
+    <div class="flex items-baseline justify-between gap-3">
+      <h3 class="font-display text-lg font-bold">{{ t('leaderboard.title') }}</h3>
+      <p v-if="data?.you" class="text-sm font-semibold text-muted tabular-nums">
+        {{ t('leaderboard.rank', { rank: data.you.rank, players: data.players }) }}
+      </p>
+    </div>
+
+    <div v-if="failed" class="mt-2 flex items-center justify-between gap-3">
+      <p class="text-sm text-muted">{{ waiting ? t('leaderboard.waiting') : t('leaderboard.failed') }}</p>
+      <Button variant="ghost" size="sm" @click="retry">{{ t('common.retry') }}</Button>
+    </div>
+
+    <ol v-else-if="data" class="mt-2">
+      <li
+        v-for="(entry, i) in rows"
+        :key="entry.rank"
+        class="-mx-2 flex h-9 items-center gap-3 rounded-lg px-2 tabular-nums"
+        :class="[entry.you && 'bg-(--a)/15 font-semibold', i > 0 && entry.rank > rows[i - 1]!.rank + 1 && 'mt-2']"
+        :aria-current="entry.you || undefined"
+      >
+        <span class="w-6 shrink-0 text-right font-display font-bold" :class="entry.rank <= 3 ? 'text-(--a)' : 'text-muted'">{{
+          entry.rank
+        }}</span>
+        <span class="min-w-0 flex-1 truncate"><bdi>{{ entry.name }}</bdi></span>
+        <span v-if="entry.hints" class="flex items-center gap-1 text-sm text-muted">
+          <Lightbulb class="size-3.5" aria-hidden="true" />
+          <span aria-hidden="true">{{ entry.hints }}</span>
+          <span class="sr-only">{{ t('play.hints', entry.hints) }}</span>
+        </span>
+        <span class="w-14 shrink-0 text-right">{{ formatTime(entry.ms) }}</span>
+      </li>
+    </ol>
+
+    <div v-else class="mt-2 grid gap-1.5" aria-hidden="true">
+      <span v-for="i in 3" :key="i" class="h-7.5 animate-pulse rounded-lg bg-raised" />
+    </div>
+  </section>
+</template>

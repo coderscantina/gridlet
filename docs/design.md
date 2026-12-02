@@ -25,5 +25,8 @@ Rules for Gridlet's look and feel. Settled through scored rounds; each rule list
 
 ## Dialogs
 
+- Account: one dialog for joining, signing in and managing the account, opened from the header or by a daily. One gradient button per view, deleting asks again inside the dialog.
+- Leaderboard: sits in the result dialog under the streak panel. Top ten in plain rows, the first three ranks and your own row in the game's colour. Outside the top ten, your row follows after a small gap.
+
 - How to play: puzzle drawing on a gradient tint, then the rules with coloured step numbers, then the gradient button. Scored 9. Lost: muted plain numbers and a solid button (round 1).
 - Result: centred title ("Nailed it!"), gradient time, flat badges, streak panel with the week tiles, share, up next. Scored 8. Lost: a left-aligned sentence layout with plain time (round 1: "keep the old one, but with the new neutrals").

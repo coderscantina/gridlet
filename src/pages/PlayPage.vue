@@ -11,15 +11,17 @@ import WinDialog from '@/components/WinDialog.vue'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { celebrate } from '@/core/confetti'
+import { dailyDifficulty, dailySeed } from '@/core/daily'
 import { feedback, WAVE_MS } from '@/core/feedback'
+import { useOutbox } from '@/core/outbox'
 import { useProgress, type WinOutcome } from '@/core/progress'
-import { dailyDifficulty, findGame } from '@/core/registry'
+import { findGame } from '@/core/registry'
 import { loadSession, saveSession } from '@/core/session'
 import { useSettings } from '@/core/settings'
 import { useStopwatch } from '@/core/stopwatch'
 import { difficulties, type Difficulty, type GameDefinition, type Mode } from '@/core/types'
 import { puzzleNumber } from '@/lib/dates'
-import { hashString, randomSeed } from '@/lib/random'
+import { randomSeed } from '@/lib/random'
 import { formatTime } from '@/lib/utils'
 
 const props = defineProps<{ gameId: string; mode: Mode }>()
@@ -28,6 +30,7 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const progress = useProgress()
+const outbox = useOutbox()
 const settings = useSettings()
 
 const entry = findGame(props.gameId)!
@@ -35,7 +38,7 @@ const game: GameDefinition = entry
 const day = progress.today
 const isDaily = props.mode === 'daily'
 const difficulty = (isDaily ? dailyDifficulty(day) : route.query.level) as Difficulty
-const seed = isDaily ? hashString(`${game.id}:${day}`) : Number(route.query.seed)
+const seed = isDaily ? dailySeed(entry.id, day) : Number(route.query.seed)
 const puzzle = game.generate(seed, difficulty)
 
 const earlier = isDaily ? progress.dailyResult(game.id) : undefined
@@ -107,11 +110,9 @@ function win() {
     const box = boardWrap.value?.getBoundingClientRect()
     celebrate([...game.accent, '#ffffff', '#ff9f1c'], box && { x: box.left + box.width / 2, y: box.top + box.height / 2 })
   }, WAVE_MS)
-  outcome.value = progress.recordWin(
-    game.id,
-    { seed, difficulty, ms: Math.round(stopwatch.elapsed.value), hints: hints.value, undos: undos.value },
-    isDaily ? day : null,
-  )
+  const run = { ms: Math.round(stopwatch.elapsed.value), hints: hints.value, undos: undos.value }
+  outcome.value = progress.recordWin(game.id, { seed, difficulty, ...run }, isDaily ? day : null)
+  if (isDaily) outbox.submit(entry.id, day, { ...run, state: state.value })
   persist()
   setTimeout(() => (showWin.value = true), WAVE_MS + 1100)
 }

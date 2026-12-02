@@ -3,6 +3,7 @@ import { ArrowRight, CircleCheck, Snowflake } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
+import { usePlayer } from '@/core/player'
 import { useProgress } from '@/core/progress'
 import type { Game } from '@/core/registry'
 import { formatTime } from '@/lib/utils'
@@ -12,6 +13,7 @@ import StreakFlame from './StreakFlame.vue'
 const props = defineProps<{ game: Game; index: number }>()
 const { t } = useI18n()
 const progress = useProgress()
+const { player } = usePlayer()
 
 const today = computed(() => progress.dailyResult(props.game.id))
 const streak = computed(() => progress.streak(props.game.id))
@@ -77,7 +79,7 @@ const practice = computed(() => ({ name: 'play', params: { gameId: props.game.id
         </RouterLink>
         <Button v-else as-child variant="accent" class="flex-1">
           <RouterLink :to="daily">
-            {{ t('home.playDaily') }}
+            {{ player ? t('home.playDaily') : t('home.joinToPlay') }}
             <ArrowRight class="transition group-hover:translate-x-0.5" />
           </RouterLink>
         </Button>

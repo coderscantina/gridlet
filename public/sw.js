@@ -24,6 +24,8 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
   const url = new URL(request.url)
+  // Leaderboards and the session must come from the server.
+  if (url.origin === location.origin && url.pathname.startsWith('/api/')) return
 
   // Pages: always try the network for a fresh release, fall back to the cached app shell.
   if (request.mode === 'navigate') {

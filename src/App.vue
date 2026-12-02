@@ -3,6 +3,7 @@ import { useHead } from '@/core/head'
 import { useSettings } from '@/core/settings'
 import { watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AccountDialog from '@/components/AccountDialog.vue'
 import { locales } from '@/i18n'
 
 const settings = useSettings()
@@ -28,4 +29,5 @@ useHead()
       <component :is="Component" :key="route.fullPath" />
     </Transition>
   </RouterView>
+  <AccountDialog />
 </template>

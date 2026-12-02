@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { addDays, dayKey, daysBetween } from '@/lib/dates'
 import type { Difficulty } from './types'
 
-/** Stored per solved daily. Shaped so it can be submitted to a leaderboard later as-is. */
+/** Stored per solved daily on this device. The server gets its own copy with the finished board, see `outbox.ts`. */
 export interface DailyResult {
   seed: number
   difficulty: Difficulty

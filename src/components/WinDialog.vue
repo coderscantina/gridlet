@@ -9,6 +9,7 @@ import { games, type Game } from '@/core/registry'
 import { useProgress } from '@/core/progress'
 import type { Difficulty, Mode } from '@/core/types'
 import { formatTime } from '@/lib/utils'
+import LeaderboardPanel from './LeaderboardPanel.vue'
 import StreakFlame from './StreakFlame.vue'
 import WeekStrip from './WeekStrip.vue'
 
@@ -114,6 +115,8 @@ async function share() {
           </div>
           <WeekStrip class="mt-4" :today="progress.today" :level="(day) => (progress.dailyResult(game.id, day) ? 1 : 0)" />
         </div>
+
+        <LeaderboardPanel v-if="mode === 'daily'" class="mt-3" :game="game.id" :day="progress.today" />
 
         <Button variant="secondary" class="mt-5 w-full" @click="share">
           <Check v-if="copied" />

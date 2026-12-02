@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { usePlayer } from './core/player'
 import { findGame } from './core/registry'
 import { useSettings } from './core/settings'
 import { difficulties, type Difficulty } from './core/types'
@@ -35,4 +36,12 @@ export const router = createRouter({
     },
     { path: '/:pathMatch(.*)*', redirect: { name: 'home' } },
   ],
+})
+
+/** Dailies need an account, practice doesn't. The dialog continues to the daily after signing in. */
+router.beforeEach((to, from) => {
+  const { player, openDialog } = usePlayer()
+  if (to.params.mode !== 'daily' || player.value) return true
+  openDialog(to.fullPath)
+  return from.matched.length ? false : { name: 'home' }
 })

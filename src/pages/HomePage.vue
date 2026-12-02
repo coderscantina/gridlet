@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useIntervalFn, useNow } from '@vueuse/core'
-import { Clock } from 'lucide-vue-next'
+import { CircleUserRound, Clock } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppControls from '@/components/AppControls.vue'
@@ -9,6 +9,8 @@ import GridletMark from '@/components/GridletMark.vue'
 import InstallButton from '@/components/InstallButton.vue'
 import StreakFlame from '@/components/StreakFlame.vue'
 import WeekStrip from '@/components/WeekStrip.vue'
+import { Button } from '@/components/ui/button'
+import { usePlayer } from '@/core/player'
 import { MAX_FREEZES, useProgress } from '@/core/progress'
 import { games } from '@/core/registry'
 import { msUntilTomorrow } from '@/lib/dates'
@@ -16,6 +18,7 @@ import { formatTime } from '@/lib/utils'
 
 const { t, locale } = useI18n()
 const progress = useProgress()
+const { player, openDialog } = usePlayer()
 const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 1000) })
 
 const dateLabel = computed(() => new Intl.DateTimeFormat(locale.value, { weekday: 'long', month: 'long', day: 'numeric' }).format(now.value))
@@ -51,11 +54,14 @@ const dayLevel = (day: string) => (progress.activeDays.value.get(day) ?? 0) / ga
           class="flex items-center gap-2 rounded-lg font-display text-xl font-bold tracking-tight focus-visible:ring-2 focus-visible:ring-fg/60 focus-visible:outline-none"
         >
           <GridletMark class="size-7" />
-          {{ t('app.name') }}
+          <span class="max-[359px]:sr-only">{{ t('app.name') }}</span>
         </RouterLink>
         <div class="flex items-center gap-1">
           <InstallButton />
           <AppControls />
+          <Button variant="ghost" size="icon" :aria-label="player ? t('account.open', { name: player.name }) : t('account.joinTitle')" @click="openDialog()">
+            <CircleUserRound :class="player && 'text-success'" />
+          </Button>
         </div>
       </header>
 
