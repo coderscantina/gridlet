@@ -12,16 +12,16 @@ import { verifyDaily } from './verify'
 
 const day = '2026-12-04'
 const level = dailyDifficulty(day)
-const trail = generateTrail(dailySeed('trail', day), level).solution
-const plots = generatePlots(dailySeed('plots', day), level).solution
+const trail = generateTrail(dailySeed('trail', day), level, day).solution
+const plots = generatePlots(dailySeed('plots', day), level, day).solution
 const weaveOn = (date: string) =>
   generateWeave(dailySeed('weave', date), dailyDifficulty(date), date).words.map(({ cells }, word) => ({ word, cells }))
 const weave = weaveOn(day)
-const fuse = generateFuse(dailySeed('fuse', day), level).solution
-const glideBoard = generateGlide(dailySeed('glide', day), level)
+const fuse = generateFuse(dailySeed('fuse', day), level, day).solution
+const glideBoard = generateGlide(dailySeed('glide', day), level, day)
 const glide = shortest(glideBoard, glideBoard.start, new Set())!
-const perch = generatePerch(dailySeed('perch', day), level).solution
-const pack = generatePack(dailySeed('pack', day), level).solution
+const perch = generatePerch(dailySeed('perch', day), level, day).solution
+const pack = generatePack(dailySeed('pack', day), level, day).solution
 
 describe('verifyDaily', () => {
   it('accepts a real solution of every game', () => {

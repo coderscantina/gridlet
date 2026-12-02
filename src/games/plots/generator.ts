@@ -1,5 +1,7 @@
 import { mulberry32, pick, shuffle, type Rng } from '@/lib/random'
+import { isRated, pickRated, type Quality } from '@/core/quality'
 import type { Difficulty } from '@/core/types'
+import { ratePlots } from './rating'
 
 export type Shape = 'square' | 'wide' | 'tall'
 
@@ -68,7 +70,7 @@ function partition(rng: Rng, size: number, maxArea: number): Rect[] | null {
 }
 
 /** Every rect a clue could claim: right area and shape, covering its own cell and no other clue. */
-function candidatesFor(puzzle: Omit<PlotsPuzzle, 'solution'>, index: number): Rect[] {
+export function candidatesFor(puzzle: Omit<PlotsPuzzle, 'solution'>, index: number): Rect[] {
   const { size, clues } = puzzle
   const clue = clues[index]!
   const cr = Math.floor(clue.cell / size)
@@ -121,7 +123,7 @@ export function searchPlots(puzzle: Omit<PlotsPuzzle, 'solution'>, found: (rects
   fill(0)
 }
 
-export function generatePlots(seed: number, difficulty: Difficulty): PlotsPuzzle {
+function buildPlots(seed: number, difficulty: Difficulty): PlotsPuzzle {
   const rng = mulberry32(seed)
   const { size, maxArea, showShapes } = levels[difficulty]
 
@@ -149,3 +151,13 @@ export function generatePlots(seed: number, difficulty: Difficulty): PlotsPuzzle
     }
   }
 }
+
+export const plotsQuality: Quality<PlotsPuzzle> = {
+  build: buildPlots,
+  rate: ratePlots,
+  bands: { easy: [7.5, 11], medium: [14, 20], hard: [28, 50] },
+  tries: 60,
+}
+
+export const generatePlots = (seed: number, difficulty: Difficulty, day?: string): PlotsPuzzle =>
+  isRated(day) ? pickRated(plotsQuality, seed, difficulty) : buildPlots(seed, difficulty)

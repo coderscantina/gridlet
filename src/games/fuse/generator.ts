@@ -1,6 +1,8 @@
+import { isRated, pickRated, type Quality } from '@/core/quality'
 import type { Difficulty } from '@/core/types'
 import { directions, neighbor } from '@/lib/grid'
 import { mulberry32, shuffle, type Rng } from '@/lib/random'
+import { rateFuse } from './rating'
 import { legalMoves, type Move } from './rules'
 
 export interface FusePuzzle {
@@ -63,15 +65,13 @@ function build(rng: Rng, size: number, multipliers: number, top: number): FusePu
   return { size, cells, solution: reversed.reverse() }
 }
 
-/** Boards tried per puzzle; the one with the fewest opening moves wins, so play is about reading, not luck. */
-const CANDIDATES = 150
-
-export function generateFuse(seed: number, difficulty: Difficulty): FusePuzzle {
+/** Tries a number of boards. The one with the fewest opening moves wins, so play is about reading, not luck. */
+function buildFuse(seed: number, difficulty: Difficulty, boards: number): FusePuzzle {
   const rng = mulberry32(seed)
   const { size, multipliers, top } = levels[difficulty]
   let best: FusePuzzle | null = null
   let bestMoves = Infinity
-  for (let tries = 0; tries < CANDIDATES || !best; tries++) {
+  for (let tries = 0; tries < boards || !best; tries++) {
     const puzzle = build(rng, size, multipliers, top)
     if (!puzzle) continue
     const moves = legalMoves(size, puzzle.cells).length
@@ -79,3 +79,13 @@ export function generateFuse(seed: number, difficulty: Difficulty): FusePuzzle {
   }
   return best
 }
+
+export const fuseQuality: Quality<FusePuzzle> = {
+  build: (seed, difficulty) => buildFuse(seed, difficulty, 50),
+  rate: rateFuse,
+  bands: { easy: [6.5, 9.5], medium: [13.5, 15.8], hard: [16.4, 19.5] },
+  tries: 4,
+}
+
+export const generateFuse = (seed: number, difficulty: Difficulty, day?: string): FusePuzzle =>
+  isRated(day) ? pickRated(fuseQuality, seed, difficulty) : buildFuse(seed, difficulty, 150)

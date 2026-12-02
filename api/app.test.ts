@@ -12,7 +12,7 @@ import type { Store } from './store'
 const origin = 'http://localhost:5173'
 const day = '2026-12-04'
 const noon = Date.parse(`${day}T12:00:00Z`)
-const solved = { path: generateTrail(dailySeed('trail', day), dailyDifficulty(day)).solution }
+const solved = { path: generateTrail(dailySeed('trail', day), dailyDifficulty(day), day).solution }
 const run = { ms: 60_000, hints: 0, undos: 0, state: solved }
 
 async function localDynamo(endpoint: string): Promise<Store> {

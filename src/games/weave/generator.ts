@@ -1,8 +1,10 @@
 import { backbite, neighbors, type GridSize } from '@/lib/grid'
 import { daysBetween } from '@/lib/dates'
 import { mulberry32, pick, randInt, shuffle, type Rng } from '@/lib/random'
+import { isRated, pickRated, type Quality } from '@/core/quality'
 import type { Difficulty } from '@/core/types'
 import { generateLegacyWeave } from './legacy'
+import { rateWeave } from './rating'
 import { shapes } from './shapes'
 import { kinds, type Theme } from './words'
 
@@ -98,8 +100,7 @@ function firstPath(size: GridSize, open: number[]): number[] {
  * One random path through a whole board shape, cut into word-sized pieces with a few blank runs in
  * between. Every letter belongs to exactly one word, and blanks force words to bend around them.
  */
-export function generateWeave(seed: number, difficulty: Difficulty, day?: string): WeavePuzzle {
-  if (day && day < VARIED_FROM) return generateLegacyWeave(seed, difficulty)
+function buildWeave(seed: number, difficulty: Difficulty, day?: string): WeavePuzzle {
   const rng = mulberry32(seed)
   const level = levels[difficulty]
   const theme = day ? themeOf(day) : pick(rng, deck)
@@ -132,4 +133,16 @@ export function generateWeave(seed: number, difficulty: Difficulty, day?: string
     words.sort((a, b) => Number(!!a.key) - Number(!!b.key) || a.word.length - b.word.length || a.word.localeCompare(b.word))
     return { rows, cols, theme: theme.clue, letters, words }
   }
+}
+
+export const weaveQuality: Quality<WeavePuzzle> = {
+  build: buildWeave,
+  rate: rateWeave,
+  bands: { easy: [7, 11], medium: [12, 16], hard: [19, 27] },
+  tries: 12,
+}
+
+export function generateWeave(seed: number, difficulty: Difficulty, day?: string): WeavePuzzle {
+  if (isRated(day)) return pickRated(weaveQuality, seed, difficulty, day)
+  return day! < VARIED_FROM ? generateLegacyWeave(seed, difficulty) : buildWeave(seed, difficulty, day)
 }

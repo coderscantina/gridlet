@@ -1,6 +1,8 @@
+import { isRated, pickRated, type Quality } from '@/core/quality'
 import type { Difficulty } from '@/core/types'
 import { colOf, neighbors, rowOf } from '@/lib/grid'
 import { mulberry32, pick, randInt, shuffle, type Rng } from '@/lib/random'
+import { ratePack } from './rating'
 import { cellsAt, heightOf, widthOf, type PackBoard, type Piece } from './rules'
 
 export interface PackPuzzle extends PackBoard {
@@ -73,7 +75,7 @@ export function searchPack({ size, pieces }: PackBoard, found: (at: number[]) =>
 const shapeKey = (piece: Piece) => piece.map(String).sort().join(' ')
 
 /** Pieces that all differ and fit together in exactly one way. */
-export function generatePack(seed: number, difficulty: Difficulty): PackPuzzle {
+function buildPack(seed: number, difficulty: Difficulty): PackPuzzle {
   const rng = mulberry32(seed)
   const { size, area } = levels[difficulty]
   for (;;) {
@@ -93,3 +95,13 @@ export function generatePack(seed: number, difficulty: Difficulty): PackPuzzle {
 }
 
 export const largestSide = (pieces: Piece[]) => Math.max(...pieces.flatMap((piece) => [heightOf(piece), widthOf(piece)]))
+
+export const packQuality: Quality<PackPuzzle> = {
+  build: buildPack,
+  rate: ratePack,
+  bands: { easy: [25, 70], medium: [110, 230], hard: [300, 650] },
+  tries: 8,
+}
+
+export const generatePack = (seed: number, difficulty: Difficulty, day?: string): PackPuzzle =>
+  isRated(day) ? pickRated(packQuality, seed, difficulty) : buildPack(seed, difficulty)

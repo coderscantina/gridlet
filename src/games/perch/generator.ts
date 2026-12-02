@@ -1,6 +1,8 @@
+import { isRated, pickRated, type Quality } from '@/core/quality'
 import type { Difficulty } from '@/core/types'
 import { colOf, neighbors, rowOf } from '@/lib/grid'
 import { mulberry32, pick, shuffle, type Rng } from '@/lib/random'
+import { ratePerch } from './rating'
 import { clash, type PerchBoard } from './rules'
 
 export interface PerchPuzzle extends PerchBoard {
@@ -94,7 +96,7 @@ function canLose(size: number, areas: number[], cell: number): boolean {
 /** Border moves tried on a layout before starting over. */
 const REPAIRS = 400
 
-export function generatePerch(seed: number, difficulty: Difficulty): PerchPuzzle {
+function buildPerch(seed: number, difficulty: Difficulty): PerchPuzzle {
   const rng = mulberry32(seed)
   const size = sizes[difficulty]
   const shared = layout(size)
@@ -115,3 +117,13 @@ export function generatePerch(seed: number, difficulty: Difficulty): PerchPuzzle
     if (open.length === size) return { size, areas, solution }
   }
 }
+
+export const perchQuality: Quality<PerchPuzzle> = {
+  build: buildPerch,
+  rate: ratePerch,
+  bands: { easy: [14, 20], medium: [21.5, 27.5], hard: [30, 50] },
+  tries: 8,
+}
+
+export const generatePerch = (seed: number, difficulty: Difficulty, day?: string): PerchPuzzle =>
+  isRated(day) ? pickRated(perchQuality, seed, difficulty) : buildPerch(seed, difficulty)

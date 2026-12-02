@@ -1,6 +1,8 @@
 import { hamiltonianPath, neighbors, type GridSize } from '@/lib/grid'
 import { mulberry32, shuffle, type Rng } from '@/lib/random'
+import { isRated, pickRated, type Quality } from '@/core/quality'
 import type { Difficulty } from '@/core/types'
+import { rateTrail } from './rating'
 
 export interface TrailPuzzle {
   size: number
@@ -29,10 +31,14 @@ export function adjacency(puzzle: Pick<TrailPuzzle, 'size' | 'walls'>): number[]
 
 /**
  * Walks every path that respects the checkpoints and walls.
- * Calls `found` per solution; returning true stops the search.
+ * Calls `found` per solution; returning true stops the search. Calls `visit` per path on the way, which it must not keep.
  * Returns false when the node budget ran out before the search finished.
  */
-export function searchTrail(puzzle: Omit<TrailPuzzle, 'solution'>, found: (path: number[]) => boolean): boolean {
+export function searchTrail(
+  puzzle: Omit<TrailPuzzle, 'solution'>,
+  found: (path: number[]) => boolean,
+  visit?: (path: readonly number[]) => void,
+): boolean {
   const n = puzzle.size ** 2
   const adj = adjacency(puzzle)
   const last = Math.max(...puzzle.numbers)
@@ -75,6 +81,7 @@ export function searchTrail(puzzle: Omit<TrailPuzzle, 'solution'>, found: (path:
       stop = true
       return
     }
+    visit?.(path)
     if (path.length === n) {
       if (cell === end) stop = found([...path])
       return
@@ -123,10 +130,10 @@ function killingClue(rival: number[], marked: Set<number>, order: Map<number, nu
 const clueCount = (p: TrailPuzzle) => p.numbers.filter(Boolean).length
 
 /**
- * Builds a puzzle with exactly one solution: random path, sparse clues, then clues added until
- * no rival path survives. Tries several paths and keeps the one that needs the fewest clues.
+ * Puzzles from before `RATED_FROM`: the one of several that needs the fewest clues. Keep it as it is,
+ * the archive still plays them.
  */
-export function generateTrail(seed: number, difficulty: Difficulty): TrailPuzzle {
+function fewestClues(seed: number, difficulty: Difficulty): TrailPuzzle {
   const rng = mulberry32(seed)
   const level = levels[difficulty]
   let best: TrailPuzzle | null = null
@@ -137,6 +144,7 @@ export function generateTrail(seed: number, difficulty: Difficulty): TrailPuzzle
   return best!
 }
 
+/** A puzzle with exactly one solution: random path, sparse clues, then clues added until no rival path survives. */
 function buildTrail(rng: Rng, level: (typeof levels)[Difficulty]): TrailPuzzle {
   const size = level.size
   const n = size * size
@@ -175,3 +183,13 @@ function buildTrail(rng: Rng, level: (typeof levels)[Difficulty]): TrailPuzzle {
   }
   return { size, numbers: numbering(n, solution, marked), walls, solution }
 }
+
+export const trailQuality: Quality<TrailPuzzle> = {
+  build: (seed, difficulty) => buildTrail(mulberry32(seed), levels[difficulty]),
+  rate: rateTrail,
+  bands: { easy: [15, 35], medium: [50, 90], hard: [115, 190] },
+  tries: 16,
+}
+
+export const generateTrail = (seed: number, difficulty: Difficulty, day?: string): TrailPuzzle =>
+  isRated(day) ? pickRated(trailQuality, seed, difficulty) : fewestClues(seed, difficulty)
