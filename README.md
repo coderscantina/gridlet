@@ -62,7 +62,7 @@ Look and feel rules live in [docs/design.md](docs/design.md).
 
 ## Deployment
 
-Every push to `main` runs lint, tests and the build, then updates the API's Lambda and syncs `dist/` to a private S3 bucket behind CloudFront ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)). Hashed bundles are cached for a year; everything else revalidates on each visit. The bucket, distribution, Lambda, DynamoDB table and the GitHub OIDC deploy role are defined in [infra/template.yaml](infra/template.yaml). The workflow doesn't touch that stack, so update it by hand before pushing code that needs the change.
+Every push to `main` runs lint, tests and the build, then updates the API's Lambda and syncs `dist/` to a private S3 bucket behind CloudFront ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)). Hashed bundles are cached for a year; everything else revalidates on each visit. The bucket, distribution, Lambda, DynamoDB table and the GitHub OIDC deploy role are defined in [infra/template.yaml](infra/template.yaml), as the stack `gridlet` in `eu-west-1`. The workflow doesn't touch that stack, so update it by hand before pushing code that needs the change.
 
 Passkeys are tied to the domain. Moving Gridlet to another one locks every player out.
 

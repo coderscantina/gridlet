@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Gridlet site (private S3 bucket) and API (Lambda, DynamoDB) behind one CloudFront domain, and the GitHub Actions deploy role.
+Description: Gridlet site (private S3 bucket) and API (Lambda, DynamoDB) behind one CloudFront domain, and the GitHub Actions deploy role. Runs in eu-west-1.
 
 Parameters:
   Domain:
@@ -7,7 +7,7 @@ Parameters:
     Default: gridlet.coderscantina.com
   CertificateArn:
     Type: String
-    Description: ACM certificate for Domain, in us-east-1.
+    Description: ACM certificate for Domain. CloudFront only takes certificates from us-east-1.
   GitHubSubject:
     Type: String
     Description: OIDC subject prefix of the repo. GitHub uses immutable subjects with owner and repo IDs (gh api repos/<repo>/actions/oidc/customization/sub).
@@ -20,7 +20,7 @@ Resources:
   Bucket:
     Type: AWS::S3::Bucket
     Properties:
-      BucketName: !Ref Domain
+      BucketName: !Sub 'gridlet-site-${AWS::AccountId}'
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
