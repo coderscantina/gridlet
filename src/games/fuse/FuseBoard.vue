@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
-import { feedback } from '@/core/feedback'
+import { feedback, WAVE_MS } from '@/core/feedback'
 import { pointOnGrid, shade } from '@/core/gridPointer'
+import { burst } from '@/core/particles'
 import type { BoardEmits, BoardProps } from '@/core/types'
+import { prefersCalm } from '@/lib/motion'
 import { arrowKeys, colOf, directions, neighbor, rowOf, step, type Direction } from '@/lib/grid'
-import { isMultiplier, isTile, replay, solve, target } from './rules'
+import { fused, isMultiplier, isTile, replay, solve, target } from './rules'
 import type { FusePuzzle } from './generator'
 import type { FuseState } from '.'
 
@@ -14,12 +16,20 @@ const props = defineProps<BoardProps<FusePuzzle, FuseState>>()
 const emit = defineEmits<BoardEmits<FuseState>>()
 const { t } = useI18n()
 
+const root = ref<HTMLElement>()
 const grid = ref<HTMLElement>()
 const selected = ref<number | null>(null)
 const cursor = ref(0)
 const shaking = ref(false)
 /** Active drag: the picked cell, where the pointer went down, and how far the tile follows it. */
 const drag = ref<{ cell: number; x: number; y: number; dir: Direction | null; offset: number } | null>(null)
+
+/** Time a fired tile takes to hit its target. The result shows on impact. */
+const IMPACT_MS = 120
+/** A tile on its way into another one, with the value it still shows. */
+const flight = shallowRef<{ id: number; was: number } | null>(null)
+/** The last impact, for the flash and the ring around it. */
+const impact = shallowRef<{ key: number; cell: number; color: string; force: number } | null>(null)
 
 const size = computed(() => props.puzzle.size)
 const slots = computed(() => Array.from({ length: size.value ** 2 }, (_, i) => i))
@@ -44,6 +54,8 @@ const dragTarget = computed(() => {
   const d = drag.value
   return d?.dir ? target(size.value, board.value.cells, d.cell, d.dir) : null
 })
+
+const shown = (piece: { id: number; value: number }) => (flight.value?.id === piece.id ? flight.value.was : piece.value)
 
 const exponent = (value: number) => Math.round(Math.log2(value))
 /** Each doubling turns the hue a step, so equal values match at a glance. */
@@ -81,15 +93,221 @@ function surface(value: number, cell: number) {
   }
 }
 
+const part = (cell: number) => ({ x: (colOf(cell, size.value) + 0.5) / size.value, y: (rowOf(cell, size.value) + 0.5) / size.value })
+const within = (selector: string) => [...(grid.value?.querySelectorAll<HTMLElement>(selector) ?? [])]
+
+/** Everything around `cell` is pushed away from it and swings back, the closer the harder. `reach` is in cells. */
+function shove(cell: number, force: number, reach: number) {
+  if (prefersCalm()) return
+  for (const el of within('[data-cell]')) {
+    const at = Number(el.dataset.cell)
+    const dx = colOf(at, size.value) - colOf(cell, size.value)
+    const dy = rowOf(at, size.value) - rowOf(cell, size.value)
+    const distance = Math.hypot(dx, dy)
+    if (!distance || distance > reach) continue
+    const push = (force * (1 - distance / (reach + 0.5))) / distance
+    el.animate(
+      [
+        { translate: '0 0', easing: 'cubic-bezier(0.1, 0.8, 0.3, 1)' },
+        { offset: 0.25, translate: `${dx * push}% ${dy * push}%`, easing: 'cubic-bezier(0.4, 0, 0.4, 1)' },
+        { offset: 0.6, translate: `${dx * push * -0.25}% ${dy * push * -0.25}%` },
+        { translate: '0 0' },
+      ],
+      { duration: 420, delay: distance * 28 },
+    )
+  }
+}
+
+/** The moment two tiles become one. Bigger numbers hit harder. */
+function land(from: number, to: number, value: number) {
+  flight.value = null
+  const force = Math.min(1, exponent(value) / 10)
+  const color = colorOf(value)
+  impact.value = { key: props.state.moves.length, cell: to, color, force }
+  shove(to, 7 + force * 12, 1.5 + force * 2)
+  const dx = colOf(to, size.value) - colOf(from, size.value)
+  const dy = rowOf(to, size.value) - rowOf(from, size.value)
+  const heading = Math.atan2(dy, dx)
+  const spray = { colors: [color, '#ffffff'], size: [1.5, 3], life: [240, 560], drag: 0.85 } as const
+  // Most of it carries on in the direction of the hit, the rest is squeezed out at the sides.
+  burst(grid.value, part(to), {
+    ...spray,
+    shape: 'spark',
+    count: 8 + Math.round(force * 14),
+    speed: [120, 320 + force * 380],
+    angle: heading,
+    spread: 1.5,
+  })
+  for (const side of [-1, 1])
+    burst(grid.value, part(to), {
+      ...spray,
+      shape: 'spark',
+      count: 4 + Math.round(force * 6),
+      speed: [80, 240 + force * 200],
+      angle: heading + (side * Math.PI) / 2,
+      spread: 0.7,
+    })
+  if (prefersCalm()) return
+  void nextTick(() =>
+    within(`[data-cell="${to}"][data-tile]`)[0]?.animate(
+      [
+        { scale: dx ? '0.74 1.2' : '1.2 0.74', filter: 'brightness(1.7)' },
+        { offset: 0.35, scale: dx ? '1.16 0.9' : '0.9 1.16', filter: 'brightness(1.5)' },
+        { offset: 0.65, scale: '0.97 1.02', filter: 'brightness(1.1)' },
+        { scale: '1 1', filter: 'brightness(1)' },
+      ],
+      { duration: 420, easing: 'ease-out' },
+    ),
+  )
+}
+
+let landing: { timer: number; now: () => void } | null = null
+/** A move that comes before the last tile has landed must not swallow its impact. */
+function settleFlight() {
+  if (!landing) return
+  clearTimeout(landing.timer)
+  landing.now()
+}
+
 function move(from: number, to: number) {
+  settleFlight()
   const mover = board.value.cells[from]!
   const other = board.value.cells[to]!
+  const result = fused(mover, other)
   emit('checkpoint')
+  if (!prefersCalm()) {
+    flight.value = { id: board.value.ids[from]!, was: mover }
+    const now = () => {
+      landing = null
+      land(from, to, result)
+    }
+    landing = { timer: window.setTimeout(now, IMPACT_MS), now }
+  }
   emit('update:state', { moves: [...props.state.moves, { from, to }] })
-  if (isMultiplier(other)) feedback.checkpoint(exponent(mover))
-  else feedback.place(exponent(mover) + 1)
+  if (isMultiplier(other)) feedback.checkpoint(exponent(mover), IMPACT_MS / 1000)
+  else feedback.place(exponent(mover) + 1, IMPACT_MS / 1000)
+  feedback.crash(Math.min(1, exponent(result) / 10), IMPACT_MS / 1000)
   selected.value = null
   cursor.value = to
+}
+
+/** Where a light running around a tile's edge is after `t` of a lap, from its middle, in half tile widths. */
+function lap(t: number) {
+  const along = (t % 1) * 4
+  const side = Math.floor(along)
+  const v = (along % 1) * 2 - 1
+  return [
+    { x: v, y: -1 },
+    { x: 1, y: v },
+    { x: -v, y: 1 },
+    { x: -1, y: -v },
+  ][side]!
+}
+
+/** A lit fuse runs around the last tile while the board draws breath, then the tile blows up and comes back whole. */
+function explode() {
+  const cell = board.value.cells.findIndex((value) => value !== 0)
+  const tile = within(`[data-cell="${cell}"][data-tile]`)[0]
+  const color = colorOf(board.value.cells[cell]!)
+  if (!tile) return
+  emit('finale', tile)
+  if (prefersCalm()) return
+
+  const half = 0.5 / size.value
+  const BURN_FROM = IMPACT_MS + 60
+  const SPARKS = 34
+  for (let i = 0; i < SPARKS; i++) {
+    const t = i / SPARKS
+    setTimeout(
+      () => {
+        const at = lap(t * 1.5)
+        burst(
+          grid.value,
+          { x: part(cell).x + at.x * half * 0.9, y: part(cell).y + at.y * half * 0.9 },
+          {
+            shape: 'spark',
+            colors: ['#fff6d6', '#ffd166', '#f5a03c'],
+            count: 4,
+            size: [1.2, 2.6],
+            life: [160, 420],
+            speed: [60, 260],
+            gravity: 500,
+          },
+        )
+      },
+      BURN_FROM + t * (WAVE_MS - BURN_FROM),
+    )
+  }
+  // Light is drawn in while it burns.
+  setTimeout(
+    () =>
+      burst(grid.value, part(cell), {
+        shape: 'spark',
+        colors: [color, '#ffffff'],
+        count: 46,
+        radius: 190,
+        speed: [-620, -380],
+        size: [1.5, 3],
+        life: [260, 330],
+      }),
+    WAVE_MS - 330,
+  )
+  tile.animate(
+    [
+      { scale: 1, rotate: '0deg', filter: 'brightness(1)' },
+      ...Array.from({ length: 14 }, (_, i) => ({
+        scale: 1 - i * 0.012,
+        rotate: `${(i % 2 ? 1 : -1) * (0.6 + i * 0.45)}deg`,
+        filter: `brightness(${1 + i * 0.07})`,
+      })),
+      { scale: 0.62, rotate: '0deg', filter: 'brightness(3)' },
+    ],
+    { duration: WAVE_MS - BURN_FROM, delay: BURN_FROM, easing: 'ease-in', composite: 'replace' },
+  )
+
+  setTimeout(() => {
+    if (!grid.value) return
+    feedback.boom()
+    impact.value = { key: -1, cell, color, force: 4 }
+    shove(cell, 90, size.value * 1.5)
+    const blast = { shape: 'shard', size: [6, 20], life: [600, 1200], gravity: 900, drag: 0.6 } as const
+    burst(grid.value, part(cell), { ...blast, colors: [color, '#f3f0ea'], count: 34, speed: [200, 900] })
+    burst(grid.value, part(cell), {
+      shape: 'glow',
+      colors: ['#ffffff', '#fff1b8', '#ffb347', '#e8502e', '#4a2030'],
+      cools: true,
+      count: 46,
+      size: [26, 70],
+      life: [300, 760],
+      speed: [40, 420],
+      drag: 0.95,
+    })
+    burst(grid.value, part(cell), {
+      shape: 'spark',
+      colors: ['#ffffff', '#ffd166', color],
+      count: 60,
+      size: [2, 4],
+      life: [300, 900],
+      speed: [400, 1500],
+      drag: 0.93,
+      gravity: 300,
+    })
+    root.value?.animate(
+      Array.from({ length: 9 }, (_, i) => ({
+        translate: i === 8 ? '0 0' : `${(i % 2 ? -1 : 1) * (11 - i * 1.3)}px ${(i % 3 ? 1 : -1) * (8 - i)}px`,
+      })),
+      { duration: 420 },
+    )
+    tile.animate(
+      [
+        { scale: 0, opacity: 0, filter: 'brightness(3)' },
+        { offset: 0.45, scale: 0, opacity: 0, filter: 'brightness(3)', easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.2)' },
+        { offset: 0.8, scale: 1.18, opacity: 1, filter: 'brightness(1.3)' },
+        { scale: 1, opacity: 1, filter: 'brightness(1)' },
+      ],
+      { duration: 900 },
+    )
+  }, WAVE_MS)
 }
 
 function reject() {
@@ -174,17 +392,29 @@ function onKey(e: KeyboardEvent) {
 
 watch(
   () => props.state.moves.length,
-  () => (selected.value = null),
+  (now, was) => {
+    selected.value = null
+    if (now > was || !landing) return
+    // Undone before it has landed.
+    clearTimeout(landing.timer)
+    landing = flight.value = null
+  },
 )
 
 watch(
   () => props.solved,
-  (now, was) => now && !was && feedback.solved(8, 0.05),
+  (now, was) => {
+    if (!now || was) return
+    feedback.solved(8, 0.05)
+    explode()
+  },
+  { flush: 'post' },
 )
 </script>
 
 <template>
   <div
+    ref="root"
     role="application"
     tabindex="0"
     :aria-label="t('games.fuse.board')"
@@ -204,6 +434,7 @@ watch(
     >
       <div v-for="cell in slots" :key="cell" class="absolute p-[3%]" :style="place(cell)">
         <div
+          :data-cell="cell"
           class="size-full rounded-xl bg-raised/60 transition-shadow"
           :class="cursor === cell && 'group-focus-visible/board:shadow-[inset_0_0_0_2px_var(--color-fg)]'"
         />
@@ -213,20 +444,26 @@ watch(
         tag="div"
         class="absolute inset-0 transition-opacity duration-300"
         :class="stuck && 'opacity-35'"
-        leave-active-class="transition duration-200 ease-out"
-        leave-to-class="scale-75 opacity-0"
+        enter-active-class="transition duration-250 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+        enter-from-class="scale-50 opacity-0"
+        :leave-active-class="flight ? 'transition-opacity duration-0 delay-[120ms]' : 'transition duration-200 ease-out'"
+        :leave-to-class="flight ? 'opacity-0' : 'scale-75 opacity-0'"
       >
         <div
           v-for="piece in pieces"
           :key="piece.id"
           class="absolute p-[3%] ease-[cubic-bezier(0.2,0.9,0.3,1.1)]"
           :class="[
-            drag?.cell === piece.cell ? 'z-20 transition-none' : 'transition-[left,top] duration-200',
+            drag?.cell === piece.cell
+              ? 'z-20 transition-none'
+              : flight?.id === piece.id
+                ? 'z-20 transition-[left,top] duration-[120ms] ease-in!'
+                : 'transition-[left,top] duration-200',
             active === piece.cell && 'z-20',
           ]"
           :style="place(piece.cell)"
         >
-          <div v-if="isMultiplier(piece.value)" class="grid size-full place-items-center">
+          <div v-if="isMultiplier(piece.value)" :data-cell="piece.cell" class="grid size-full place-items-center">
             <div
               class="absolute size-[66%] rotate-45 rounded-lg border-2 border-dashed transition-colors duration-200"
               :class="targets.has(piece.cell) ? 'animate-glow border-(--b) bg-(--b)/20' : 'border-muted/60 bg-ink/60'"
@@ -237,19 +474,18 @@ watch(
           </div>
           <div
             v-else
+            :data-cell="piece.cell"
+            data-tile
             class="relative grid size-full place-items-center rounded-xl transition-[background,box-shadow,scale] duration-200"
             :class="active === piece.cell && 'scale-105'"
-            :style="{
-              ...surface(piece.value, piece.cell),
-              animation: solved ? 'wave 800ms ease both' : undefined,
-            }"
+            :style="surface(shown(piece), piece.cell)"
           >
             <span
-              :key="piece.value"
+              :key="shown(piece)"
               class="animate-pop font-display leading-none font-extrabold tabular-nums"
-              :style="{ fontSize: fontOf(piece.value) }"
+              :style="{ fontSize: fontOf(shown(piece)) }"
             >
-              {{ piece.value }}
+              {{ shown(piece) }}
             </span>
             <span
               v-if="targets.has(piece.cell)"
@@ -260,6 +496,21 @@ watch(
           </div>
         </div>
       </TransitionGroup>
+
+      <div v-if="impact" :key="impact.key" class="pointer-events-none absolute z-30" :style="place(impact.cell)" aria-hidden="true">
+        <span
+          class="absolute inset-0 animate-shockwave rounded-full"
+          :style="{
+            '--reach': 1.5 + impact.force,
+            boxShadow: `inset 0 0 0 ${impact.force > 1 ? 1 : 2.5}px ${impact.color}, 0 0 24px ${impact.color}`,
+          }"
+        />
+        <span
+          v-if="impact.force > 1"
+          class="absolute inset-0 animate-shockwave rounded-full bg-white [animation-duration:280ms]"
+          :style="{ '--reach': 4 }"
+        />
+      </div>
 
       <Transition enter-from-class="translate-y-2 opacity-0" enter-active-class="transition duration-300">
         <p
