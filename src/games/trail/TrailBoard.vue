@@ -7,7 +7,7 @@ import { advance, mix, pointOnGrid, samples, type Track } from '@/core/gridPoint
 import type { BoardEmits, BoardProps } from '@/core/types'
 import { colOf, rowOf } from '@/lib/grid'
 import { adjacency, type TrailPuzzle } from './generator'
-import { expectedAfter, follow, steer, type Point } from './routing'
+import { expectedAfter, finish, follow, steer, type Point } from './routing'
 import type { TrailState } from '.'
 
 const props = defineProps<BoardProps<TrailPuzzle, TrailState>>()
@@ -183,6 +183,8 @@ function onPointerMove(e: PointerEvent) {
     const point = pointOnGrid(el, sample, size.value, size.value)
     pointer.value = point
     for (const cell of advance(track, point, size.value)) {
+      // Running past the last number must not pull the line back off it.
+      if (current.length === size.value ** 2) break
       const next = follow(props.puzzle, adj.value, current, cell)
       report(current, cell, next)
       current = next ?? current
@@ -192,6 +194,15 @@ function onPointerMove(e: PointerEvent) {
 }
 
 function onPointerUp(e: PointerEvent) {
+  if (!e.isPrimary || !dragging.value) return
+  // A fast finger often lifts well past the last move event.
+  onPointerMove(e)
+  const done = finish(props.puzzle, adj.value, livePath())
+  if (done) apply(done)
+  release(e)
+}
+
+function release(e: PointerEvent) {
   if (!e.isPrimary) return
   dragging.value = false
   pointer.value = track = null
@@ -243,8 +254,8 @@ function onKey(e: KeyboardEvent) {
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
-      @pointercancel="onPointerUp"
-      @lostpointercapture="onPointerUp"
+      @pointercancel="release"
+      @lostpointercapture="release"
     >
       <svg :viewBox="`0 0 ${size} ${size}`" class="absolute inset-0 size-full overflow-visible">
         <defs>

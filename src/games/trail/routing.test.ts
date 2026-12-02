@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { adjacency, type TrailPuzzle } from './generator'
-import { follow, steer } from './routing'
+import { finish, follow, steer } from './routing'
 
 // 0 1 2
 // 3 4 5
@@ -44,5 +44,16 @@ describe('follow', () => {
   it('waits when the only way leads around the line', () => {
     const open: TrailPuzzle = { ...puzzle, numbers: [0, 1, 0, 0, 0, 0, 0, 0, 0] }
     expect(follow(open, adj, [1, 4, 5], 3)).toBeNull()
+  })
+})
+
+describe('finish', () => {
+  it('takes the last number when it is the only cell left', () => {
+    expect(finish(puzzle, adj, [0, 1, 2, 5, 4, 3, 6, 7])).toEqual([0, 1, 2, 5, 4, 3, 6, 7, 8])
+  })
+
+  it('leaves the line alone when another cell is missing or the last number is out of reach', () => {
+    expect(finish(puzzle, adj, [0, 1, 4, 3, 6, 7])).toBeNull()
+    expect(finish(puzzle, adj, [2, 1, 0, 3, 6, 7, 4, 5].reverse())).toBeNull()
   })
 })

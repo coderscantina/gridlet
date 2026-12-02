@@ -94,3 +94,13 @@ export function follow(puzzle: TrailPuzzle, adj: number[][], path: number[], cel
   const { parent, depth } = explore(puzzle, adj, path)
   return depth.get(cell) === steps(path.at(-1)!, cell, puzzle.size) ? extend(path, cell, parent) : null
 }
+
+/**
+ * The finished line when the last number is the only cell left and next to the head, otherwise null.
+ * A fast finger often lifts just short of it, and there is nowhere else to go.
+ */
+export function finish(puzzle: TrailPuzzle, adj: number[][], path: number[]): number[] | null {
+  const end = puzzle.numbers.indexOf(Math.max(...puzzle.numbers))
+  const left = path.length === puzzle.size ** 2 - 1 && !path.includes(end)
+  return left && adj[path.at(-1)!]!.includes(end) ? [...path, end] : null
+}
