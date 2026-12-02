@@ -249,6 +249,15 @@ export const feedback = {
       { freq: 5200, to: 90, duration: 0.8, gain: 0.3, voice: 'noise' },
     ])
   },
+  /** Something is squeezed out of something else, higher every time. No vibration, they come too fast. */
+  plop(i: number) {
+    const freq = 190 * 1.045 ** i
+    play([{ freq, to: freq * 2.4, duration: 0.09, gain: 0.13 }])
+  },
+  /** A wooden piece falls on something. */
+  clack(force: number) {
+    play([{ freq: 520 + Math.random() * 500, to: 240, duration: 0.05, gain: 0.02 + force * 0.07 }])
+  },
   win() {
     const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568]
     play(chord.map((freq, i) => ({ freq, at: i * 0.06, duration: 1.1, gain: 0.1 })))

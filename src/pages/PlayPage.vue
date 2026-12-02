@@ -64,7 +64,7 @@ const outcome = ref<WinOutcome | null>(null)
 const showWin = ref(false)
 const showRules = ref(!settings.value.seenRules.includes(game.id))
 const boardWrap = ref<HTMLElement>()
-const finale = shallowRef<Element>()
+const finale = shallowRef<{ from: Element; hold?: number }>()
 
 const fraction = computed(() => (solved.value ? 1 : game.progress(puzzle, state.value)))
 const accent = { '--a': game.accent[0], '--b': game.accent[1] }
@@ -133,13 +133,13 @@ function win() {
   stopwatch.stop()
   setTimeout(() => {
     feedback.win()
-    celebrate(finale.value ?? boardWrap.value, { x: 0.5, y: 0.5 }, [...game.accent, '#ffffff', '#ff9f1c'])
+    celebrate(finale.value?.from ?? boardWrap.value, { x: 0.5, y: 0.5 }, [...game.accent, '#ffffff', '#ff9f1c'])
+    setTimeout(() => (showWin.value = true), finale.value?.hold ?? 1100)
   }, WAVE_MS)
   const run = { ms: Math.round(stopwatch.elapsed.value), hints: hints.value, undos: undos.value, drops: drops.value }
   outcome.value = progress.recordWin(game.id, { seed, difficulty, ...run }, isDaily ? day : null)
   if (isDaily) outbox.submit(entry.id, day, { ...run, state: state.value })
   persist()
-  setTimeout(() => (showWin.value = true), WAVE_MS + 1100)
 }
 
 /** Replaces the history entry, so a back gesture leaves training instead of replaying old puzzles. */
@@ -249,7 +249,7 @@ const winProps = computed(() => ({
         @update:state="play"
         @checkpoint="checkpoint"
         @spill="ink = spill(ink)"
-        @finale="finale = $event"
+        @finale="(from: Element, hold?: number) => (finale = { from, hold })"
       />
     </div>
 

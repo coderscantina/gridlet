@@ -5,8 +5,8 @@ import { animate, prefersCalm } from '@/lib/motion'
  * so an idle board costs nothing. Nothing is drawn for reduced motion.
  */
 
-/** `glow` and `spark` add up to light where they overlap, the others are solid. */
-type Shape = 'glow' | 'spark' | 'drop' | 'shard' | 'confetti' | 'feather' | 'star'
+/** A `spark` adds up to light where it overlaps others, the rest is solid. */
+type Shape = 'spark' | 'drop' | 'shard' | 'confetti' | 'feather' | 'star'
 
 type Range = readonly [min: number, max: number]
 
@@ -147,34 +147,13 @@ function step(p: Particle, dt: number) {
   return p.age < p.life && p.y < innerHeight + 40
 }
 
-/** Soft discs, drawn once per colour. A gradient per particle and frame would be too slow. */
-const discs = new Map<string, HTMLCanvasElement>()
-function discOf(color: string) {
-  const known = discs.get(color)
-  if (known) return known
-  const disc = document.createElement('canvas')
-  disc.width = disc.height = 64
-  const g = disc.getContext('2d')!
-  g.fillStyle = color
-  // Rings of the same colour stack up to a falloff, without having to parse the colour for its transparent end.
-  g.globalAlpha = 0.07
-  for (let r = 32; r > 2; r -= 1.5) {
-    g.beginPath()
-    g.arc(32, 32, r, 0, Math.PI * 2)
-    g.fill()
-  }
-  discs.set(color, disc)
-  return disc
-}
-
 function paint(g: CanvasRenderingContext2D, p: Particle) {
   const { shape, colors, cools } = p.look
   const t = p.age / p.life
   const color = cools ? colors[Math.floor(t * colors.length)]! : p.color
-  const bright = shape === 'glow' || shape === 'spark'
   g.save()
-  g.globalCompositeOperation = bright ? 'lighter' : 'source-over'
-  g.globalAlpha = shape === 'glow' ? 1 - t : Math.min(1, (1 - t) * 2.5)
+  g.globalCompositeOperation = shape === 'spark' ? 'lighter' : 'source-over'
+  g.globalAlpha = Math.min(1, (1 - t) * 2.5)
   g.fillStyle = g.strokeStyle = color
   if (shape === 'spark') {
     g.lineWidth = p.size * (1 - t * 0.6)
@@ -188,10 +167,7 @@ function paint(g: CanvasRenderingContext2D, p: Particle) {
   }
   g.translate(p.x, p.y)
   const s = p.size
-  if (shape === 'glow') {
-    const d = s * 2 * (1 - t * 0.65)
-    g.drawImage(discOf(color), -d / 2, -d / 2, d, d)
-  } else if (shape === 'drop') {
+  if (shape === 'drop') {
     // Stretched along its flight, and round when it is slow.
     const stretch = Math.min(1 + Math.hypot(p.vx, p.vy) / 500, 1.9)
     g.rotate(Math.atan2(p.vy, p.vx))

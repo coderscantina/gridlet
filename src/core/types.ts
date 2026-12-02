@@ -46,6 +46,9 @@ export interface BoardEmits<S> {
   checkpoint: []
   /** The player wasted a stroke, see `spill` in `ink.ts`. */
   spill: []
-  /** The board is solved, and the confetti should start from this element instead of the middle of the board. */
-  finale: [from: Element]
+  /**
+   * The board is solved, and the confetti should start from this element instead of the middle of the board.
+   * `hold` is how long the result waits after that, in ms, for a board that has more to show.
+   */
+  finale: [from: Element, hold?: number]
 }

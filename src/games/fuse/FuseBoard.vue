@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback, WAVE_MS } from '@/core/feedback'
@@ -8,6 +8,8 @@ import { burst } from '@/core/particles'
 import type { BoardEmits, BoardProps } from '@/core/types'
 import { prefersCalm } from '@/lib/motion'
 import { arrowKeys, colOf, directions, neighbor, rowOf, step, type Direction } from '@/lib/grid'
+import FuseDebris from './FuseDebris.vue'
+import { colorOf, exponent, fontOf } from './look'
 import { fused, isMultiplier, isTile, replay, solve, target } from './rules'
 import type { FusePuzzle } from './generator'
 import type { FuseState } from '.'
@@ -18,6 +20,7 @@ const { t } = useI18n()
 
 const root = ref<HTMLElement>()
 const grid = ref<HTMLElement>()
+const debris = useTemplateRef('debris')
 const selected = ref<number | null>(null)
 const cursor = ref(0)
 const shaking = ref(false)
@@ -26,6 +29,8 @@ const drag = ref<{ cell: number; x: number; y: number; dir: Direction | null; of
 
 /** Time a fired tile takes to hit its target. The result shows on impact. */
 const IMPACT_MS = 120
+/** How long the pieces that fly out of the last tile have the stage, before the result covers them. */
+const PILE_MS = 2300
 /** A tile on its way into another one, with the value it still shows. */
 const flight = shallowRef<{ id: number; was: number } | null>(null)
 /** The last impact, for the flash and the ring around it. */
@@ -57,10 +62,6 @@ const dragTarget = computed(() => {
 
 const shown = (piece: { id: number; value: number }) => (flight.value?.id === piece.id ? flight.value.was : piece.value)
 
-const exponent = (value: number) => Math.round(Math.log2(value))
-/** Each doubling turns the hue a step, so equal values match at a glance. */
-const colorOf = (value: number) => `oklch(0.8 0.13 ${(215 + exponent(value) * 31) % 360})`
-
 function place(cell: number) {
   let x = colOf(cell, size.value)
   let y = rowOf(cell, size.value)
@@ -75,12 +76,6 @@ function place(cell: number) {
     width: `${100 / size.value}%`,
     height: `${100 / size.value}%`,
   }
-}
-
-/** Font size in container widths, shrinking for long numbers. */
-const fontOf = (value: number) => {
-  const digits = String(isMultiplier(value) ? 10 : value).length
-  return `${(100 / size.value) * (digits <= 2 ? 0.36 : digits === 3 ? 0.29 : 0.23)}cqw`
 }
 
 function surface(value: number, cell: number) {
@@ -204,14 +199,14 @@ function lap(t: number) {
   ][side]!
 }
 
-/** A lit fuse runs around the last tile while the board draws breath, then the tile blows up and comes back whole. */
+/** A lit fuse runs around the last tile while the board draws breath, then it throws out every piece that went into it. */
 function explode() {
   const cell = board.value.cells.findIndex((value) => value !== 0)
   const tile = within(`[data-cell="${cell}"][data-tile]`)[0]
   const color = colorOf(board.value.cells[cell]!)
   if (!tile) return
-  emit('finale', tile)
-  if (prefersCalm()) return
+  if (prefersCalm()) return emit('finale', tile)
+  emit('finale', tile, PILE_MS)
 
   const half = 0.5 / size.value
   const BURN_FROM = IMPACT_MS + 60
@@ -270,27 +265,26 @@ function explode() {
     feedback.boom()
     impact.value = { key: -1, cell, color, force: 4 }
     shove(cell, 90, size.value * 1.5)
-    const blast = { shape: 'shard', size: [6, 20], life: [600, 1200], gravity: 900, drag: 0.6 } as const
-    burst(grid.value, part(cell), { ...blast, colors: [color, '#f3f0ea'], count: 34, speed: [200, 900] })
+    void debris.value?.release(cell)
     burst(grid.value, part(cell), {
-      shape: 'glow',
-      colors: ['#ffffff', '#fff1b8', '#ffb347', '#e8502e', '#4a2030'],
+      shape: 'drop',
+      colors: ['#ffffff', '#ffe08a', '#ff9a3c', '#e8552e', '#4a2b33'],
       cools: true,
-      count: 46,
-      size: [26, 70],
-      life: [300, 760],
-      speed: [40, 420],
-      drag: 0.95,
+      count: 30,
+      size: [14, 42],
+      life: [260, 620],
+      speed: [80, 520],
+      drag: 0.97,
+      gravity: -200,
     })
     burst(grid.value, part(cell), {
       shape: 'spark',
       colors: ['#ffffff', '#ffd166', color],
-      count: 60,
+      count: 40,
       size: [2, 4],
-      life: [300, 900],
+      life: [250, 600],
       speed: [400, 1500],
-      drag: 0.93,
-      gravity: 300,
+      drag: 0.95,
     })
     root.value?.animate(
       Array.from({ length: 9 }, (_, i) => ({
@@ -298,16 +292,41 @@ function explode() {
       })),
       { duration: 420 },
     )
+    // Blown up like a balloon, and back to its size as the pieces leave it.
     tile.animate(
       [
-        { scale: 0, opacity: 0, filter: 'brightness(3)' },
-        { offset: 0.45, scale: 0, opacity: 0, filter: 'brightness(3)', easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.2)' },
-        { offset: 0.8, scale: 1.18, opacity: 1, filter: 'brightness(1.3)' },
-        { scale: 1, opacity: 1, filter: 'brightness(1)' },
+        { scale: 0.62, filter: 'brightness(3)' },
+        { offset: 0.12, scale: 1.75, filter: 'brightness(2)', easing: 'ease-out' },
+        { offset: 0.8, scale: 1.12, filter: 'brightness(1.15)' },
+        { offset: 0.9, scale: 0.93 },
+        { scale: 1, filter: 'brightness(1)' },
       ],
-      { duration: 900 },
+      { duration: 850 },
     )
   }, WAVE_MS)
+}
+
+let kick: Animation | undefined
+/** The last tile jerks with every piece it lets go. */
+function recoil(color: string) {
+  const cell = board.value.cells.findIndex((value) => value !== 0)
+  // They come faster than one jerk takes, and must not add up.
+  kick?.cancel()
+  kick = within(`[data-cell="${cell}"][data-tile]`)[0]?.animate([{ scale: '1.14 0.88' }, { scale: '1 1' }], {
+    duration: 130,
+    composite: 'add',
+  })
+  burst(grid.value, part(cell), {
+    shape: 'drop',
+    colors: [color, '#ffffff'],
+    count: 4,
+    size: [3, 7],
+    life: [200, 450],
+    speed: [120, 420],
+    angle: -Math.PI / 2,
+    spread: 2.6,
+    gravity: 900,
+  })
 }
 
 function reject() {
@@ -440,10 +459,12 @@ watch(
         />
       </div>
 
+      <FuseDebris ref="debris" :cells="puzzle.cells" :size @out="recoil" />
+
       <TransitionGroup
         tag="div"
         class="absolute inset-0 transition-opacity duration-300"
-        :class="stuck && 'opacity-35'"
+        :class="[stuck && 'opacity-35', solved && 'z-20']"
         enter-active-class="transition duration-250 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
         enter-from-class="scale-50 opacity-0"
         :leave-active-class="flight ? 'transition-opacity duration-0 delay-[120ms]' : 'transition duration-200 ease-out'"
@@ -468,7 +489,7 @@ watch(
               class="absolute size-[66%] rotate-45 rounded-lg border-2 border-dashed transition-colors duration-200"
               :class="targets.has(piece.cell) ? 'animate-glow border-(--b) bg-(--b)/20' : 'border-muted/60 bg-ink/60'"
             />
-            <span class="relative font-display font-extrabold text-fg tabular-nums" :style="{ fontSize: fontOf(piece.value) }">
+            <span class="relative font-display font-extrabold text-fg tabular-nums" :style="{ fontSize: fontOf(piece.value, size) }">
               ×{{ -piece.value }}
             </span>
           </div>
@@ -483,7 +504,7 @@ watch(
             <span
               :key="shown(piece)"
               class="animate-pop font-display leading-none font-extrabold tabular-nums"
-              :style="{ fontSize: fontOf(shown(piece)) }"
+              :style="{ fontSize: fontOf(shown(piece), size) }"
             >
               {{ shown(piece) }}
             </span>

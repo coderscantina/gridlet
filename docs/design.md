@@ -18,7 +18,7 @@ Settled 2026-12-02.
 - Sparks, dust and confetti come from `burst` in `src/core/particles.ts`, on one canvas that exists only while something flies. A board picks shape, colours and force, it never draws particles itself.
 - What things are made of decides how they move. Plots are jelly, Fuse tiles are heavy, Pack pieces are wooden, ink is a string of drops.
 - Force grows with what happened: the number in Fuse, the distance in Glide, the speed in Trail.
-- A solved board has `WAVE_MS` for its own finish, then the chord and the confetti land together. Boards emit `finale` with the element the confetti comes from.
+- A solved board has `WAVE_MS` for its own finish, then the chord and the confetti land together. Boards emit `finale` with the element the confetti comes from, and how long the result should wait if they have more to show.
 - With reduced motion there are no particles, springs or delays, and every game plays the same.
 
 ## Home
@@ -36,7 +36,7 @@ Settled 2026-12-02.
 - Undo, Clear and Hint form one toolbar with hairline dividers; the hint count sits inline. Scored 9.
 - Plots are drawn as jelly: the edge in front bulges, the sides thin out behind it, the preview leans towards the finger. A plot that is pushed against dents, hints ooze out of their clue, and removed plots are sucked back into it. Not an SVG blur filter, that is slow on phones at board size.
 - Trail heats up with the player's speed: sparks first, then the tip catches fire. The flame is one drawn shape in four flat colours that lies on the line, trails further behind the faster it goes, and stands up when the finger rests. Going back or a wrong number puts it out. In chalk there is only dust. A solved line burns through once, from 1 to the last number. Settled 2026-12-02. Lost: a cloud of soft glowing blobs, with a pale tint on the hot part of the line.
-- Fuse: a fired tile hits after 120 ms, and the new number shows on impact. The neighbours are pushed away. After the last merge a lit fuse runs around the tile, it blows up and comes back whole.
+- Fuse: a fired tile hits after 120 ms, and the new number shows on impact. The neighbours are pushed away. After the last merge a lit fuse runs around the tile, then it swells and throws out every piece the board started with, numbers and multipliers. They bounce off the board and each other and stay as a pile. Settled 2026-12-02. Lost: plain shards.
 - Weave: letters of a found word fly to their slots. A miss turns red and fades.
 - Plots: a drag stops at placed rectangles. Keep pushing for 450 ms and they fade, then give way. Faded means "this drag replaces it". Settled 2026-12-02. Lost: replacing whatever the drag touched.
 - Trail: in a drag, the line takes exactly the cells the finger crosses and never draws a detour on its own. Outside the board, the finger counts as being on the nearest edge cell. Dragging back along the line from its head takes it back cell by cell. A press on one of its cells cuts it back to there, and the same press can draw on. A finger that crosses the line anywhere else gets the bump, and the line waits until it can go straight to the finger again. Lifting the finger finishes the line when the last number is the only cell left and next to it. Settled 2026-12-02. Lost: cutting the line wherever a drag touched it, never shortening it in a drag, and a cursor that ran ahead of the finger after leaving the board.
