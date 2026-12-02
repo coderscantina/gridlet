@@ -36,7 +36,7 @@ const days = computed(() => {
           class="absolute inset-x-0 bottom-0 bg-linear-to-t from-(--a) to-(--b) transition-[height] duration-700 ease-out"
           :style="{ height: `${day.level * 100}%`, transitionDelay: `${i * 60}ms` }"
         />
-        <CheckIcon v-if="day.level >= 1" class="relative size-4 text-ink" />
+        <CheckIcon v-if="day.level >= 1" class="relative size-4 animate-pop text-ink [animation-delay:500ms]" />
       </span>
     </li>
   </ol>

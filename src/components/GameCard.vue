@@ -43,7 +43,10 @@ const practice = computed(() => ({ name: 'play', params: { gameId: props.game.id
       aria-hidden="true"
       class="grid place-items-center bg-linear-to-br from-(--a)/25 via-(--b)/10 to-transparent py-6"
     >
-      <GameArt :game="game.id" class="w-24 drop-shadow-[0_10px_24px_rgb(0_0_0/0.35)]" />
+      <GameArt
+        :game="game.id"
+        class="w-24 drop-shadow-[0_10px_24px_rgb(0_0_0/0.35)] transition-transform duration-500 ease-[cubic-bezier(0.34,1.8,0.64,1)] group-hover:scale-110 group-hover:-rotate-3"
+      />
     </RouterLink>
 
     <div class="flex flex-1 flex-col px-5 pt-4 pb-5">
@@ -55,7 +58,7 @@ const practice = computed(() => ({ name: 'play', params: { gameId: props.game.id
             {{ streak.count }}
           </span>
           <span class="flex items-center gap-1 text-muted" :title="t('streak.freezes', stats.freezes)">
-            <ShieldCheckIcon class="size-4" :class="stats.freezes ? 'text-frost' : 'text-muted/50'" />
+            <ShieldCheckIcon class="size-4" :class="stats.freezes ? 'text-frost' : 'text-fg/30'" />
             {{ stats.freezes }}
           </span>
         </span>

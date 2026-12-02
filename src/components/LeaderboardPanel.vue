@@ -30,7 +30,7 @@ async function retry() {
 </script>
 
 <template>
-  <section class="rounded-2xl bg-raised/60 p-4 text-left ring-1 ring-line">
+  <section class="rounded-2xl bg-ink/60 p-4 text-left ring-1 ring-line">
     <div class="flex items-baseline justify-between gap-3">
       <h3 class="font-display text-lg font-bold">{{ t('leaderboard.title') }}</h3>
       <p v-if="data?.you" class="text-sm font-semibold text-muted tabular-nums">
@@ -48,7 +48,10 @@ async function retry() {
         v-for="(entry, i) in rows"
         :key="entry.rank"
         class="-mx-2 flex h-9 items-center gap-3 rounded-lg px-2 tabular-nums"
-        :class="[entry.you && 'bg-(--a)/15 font-semibold', i > 0 && entry.rank > rows[i - 1]!.rank + 1 && 'mt-2']"
+        :class="[
+          entry.you && 'bg-(--a)/20 font-semibold ring-1 ring-(--a)/45 ring-inset',
+          i > 0 && entry.rank > rows[i - 1]!.rank + 1 && 'mt-2',
+        ]"
         :aria-current="entry.you || undefined"
       >
         <span class="w-6 shrink-0 text-right font-display font-bold" :class="entry.rank <= 3 ? 'text-(--a)' : 'text-muted'">{{
@@ -68,7 +71,7 @@ async function retry() {
           <PaintBrushIcon class="size-3.5" aria-hidden="true" />
           <span class="sr-only">{{ t('ink.corrected') }}</span>
         </span>
-        <span class="w-14 shrink-0 text-right">{{ formatTime(entry.ms) }}</span>
+        <span class="w-14 shrink-0 text-right font-semibold">{{ formatTime(entry.ms) }}</span>
       </li>
     </ol>
     <p v-if="rows.length" class="mt-3 text-xs text-muted">{{ t('leaderboard.order') }}</p>

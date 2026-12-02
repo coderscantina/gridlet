@@ -2,14 +2,16 @@
 import { useClipboard, useTransition } from '@vueuse/core'
 import { LightBulbIcon, PaintBrushIcon, PencilIcon, ShieldCheckIcon, TrophyIcon } from '@heroicons/vue/16/solid'
 import { ArrowRightIcon, CheckIcon, ShareIcon } from '@heroicons/vue/20/solid'
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { burst } from '@/core/particles'
 import { useProgress } from '@/core/progress'
 import type { Game } from '@/core/registry'
 import { useRotation } from '@/core/rotation'
 import type { Difficulty, Mode } from '@/core/types'
+import { prefersCalm } from '@/lib/motion'
 import { formatTime } from '@/lib/utils'
 import FlawlessSeal from './FlawlessSeal.vue'
 import LeaderboardPanel from './LeaderboardPanel.vue'
@@ -44,9 +46,39 @@ const titleIndex = ref(Math.floor(Math.random() * 5))
 const flawless = computed(() => !props.hints && !props.drops)
 const title = computed(() => (flawless.value ? t('win.flawlessTitle') : rt(titles.value[titleIndex.value % titles.value.length]!)))
 
+const time = useTemplateRef('time')
+/** The clock has counted up to the result and lands on it. */
+function landTime() {
+  if (!open.value || !time.value || prefersCalm()) return
+  time.value.animate([{ scale: 1 }, { offset: 0.3, scale: 1.14 }, { offset: 0.6, scale: 0.97 }, { scale: 1 }], {
+    duration: 420,
+    easing: 'ease-out',
+  })
+  for (const [x, angle] of [
+    [0.08, Math.PI],
+    [0.92, 0],
+  ] as const)
+    burst(
+      time.value,
+      { x, y: 0.5 },
+      {
+        shape: 'star',
+        colors: ['--a', '--b', '#ffffff'],
+        count: 12,
+        size: [5, 12],
+        life: [400, 900],
+        speed: [80, 320],
+        angle,
+        spread: 1.5,
+        drag: 0.8,
+        gravity: 220,
+      },
+    )
+}
+
 const shownMs = useTransition(
   computed(() => (open.value ? props.ms : 0)),
-  { duration: 900 },
+  { duration: 900, onFinished: landTime },
 )
 const shownStreak = useTransition(
   computed(() => (open.value ? props.streak : 0)),
@@ -92,50 +124,56 @@ async function share() {
     <DialogContent class="text-center" :style="{ '--a': game.accent[0], '--b': game.accent[1] }">
       <div
         class="pointer-events-none absolute inset-x-0 top-0 bg-linear-to-b to-transparent"
-        :class="flawless ? 'h-72 from-(--a)/40' : 'h-40 from-(--a)/25'"
+        :class="flawless ? 'h-64 from-(--a)/28' : 'h-40 from-(--a)/18'"
       />
       <div class="relative">
-        <p class="text-sm font-semibold text-muted">
+        <p class="text-sm font-semibold text-fg/85">
           {{ t(`games.${game.id}.name`) }} · {{ mode === 'daily' ? t('mode.daily', { n: dayNumber }) : t(`difficulty.${difficulty}`) }}
         </p>
         <FlawlessSeal v-if="flawless" class="mx-auto mt-4 mb-1 w-24" />
-        <DialogTitle class="mt-1 text-4xl">{{ title }}</DialogTitle>
-        <p v-if="flawless" class="mt-1 animate-rise font-semibold text-(--a) [animation-delay:200ms]">{{ t('win.flawlessLead') }}</p>
+        <DialogTitle class="mt-1 animate-stamp text-4xl [animation-delay:120ms]">{{ title }}</DialogTitle>
+        <p v-if="flawless" class="mt-1 animate-rise font-semibold text-fg/85 [animation-delay:200ms]">{{ t('win.flawlessLead') }}</p>
         <DialogDescription class="sr-only">{{ t('win.time') }} {{ formatTime(ms) }}</DialogDescription>
 
-        <p class="mt-5 bg-linear-to-br from-(--a) to-(--b) bg-clip-text font-display text-7xl font-extrabold text-transparent tabular-nums">
+        <p
+          ref="time"
+          class="mx-auto mt-5 w-fit bg-linear-to-br from-[color-mix(in_oklab,var(--a)_80%,white)] to-[color-mix(in_oklab,var(--b)_80%,white)] bg-clip-text font-display text-7xl font-extrabold text-transparent tabular-nums"
+        >
           {{ formatTime(shownMs) }}
         </p>
 
         <div class="mt-4 flex flex-wrap justify-center gap-2 text-sm font-semibold">
-          <span v-if="personalBest" class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-flame/15 px-3 py-1.5 text-flame">
+          <span
+            v-if="personalBest"
+            class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-flame px-3 py-1.5 text-ink [animation-delay:250ms]"
+          >
             <TrophyIcon class="size-4" />{{ t('win.personalBest') }}
           </span>
           <span
             v-for="flaw in flaws"
             :key="flaw.label"
-            class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-raised px-3 py-1.5 text-muted"
+            class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-fg/12 px-3 py-1.5 text-fg [animation-delay:250ms]"
           >
             <component :is="flaw.icon" class="size-4" />{{ flaw.label }}
           </span>
           <span
             v-if="earnedFreeze"
-            class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-frost/15 px-3 py-1.5 text-frost [animation-delay:240ms]"
+            class="inline-flex animate-rise items-center gap-1.5 rounded-lg bg-frost px-3 py-1.5 text-ink [animation-delay:350ms]"
           >
             <ShieldCheckIcon class="size-4" />{{ t('win.freezeEarned') }}
           </span>
         </div>
 
-        <div v-if="mode === 'daily'" class="mt-6 rounded-2xl bg-raised/60 p-4 ring-1 ring-line">
+        <div v-if="mode === 'daily'" class="mt-6 animate-rise rounded-2xl bg-ink/60 p-4 ring-1 ring-line [animation-delay:300ms]">
           <div class="flex items-center justify-center gap-3">
             <StreakFlame :count="streak" class="size-10" />
             <p class="font-display text-4xl font-extrabold tabular-nums">{{ Math.round(shownStreak) }}</p>
-            <p class="text-left text-sm leading-tight font-semibold text-muted">{{ t('home.dayStreak', streak) }}</p>
+            <p class="text-left text-sm leading-tight font-semibold text-fg/85">{{ t('home.dayStreak', streak) }}</p>
           </div>
           <WeekStrip class="mt-4" :today="progress.today" :level="(day) => (progress.dailyResult(game.id, day) ? 1 : 0)" />
         </div>
 
-        <LeaderboardPanel v-if="mode === 'daily'" class="mt-3" :game="game.id" :day="progress.today" />
+        <LeaderboardPanel v-if="mode === 'daily'" class="mt-3 animate-rise [animation-delay:380ms]" :game="game.id" :day="progress.today" />
 
         <Button variant="secondary" class="mt-5 w-full" @click="share">
           <CheckIcon v-if="copied" />
@@ -151,7 +189,7 @@ async function share() {
         </template>
         <template v-else>
           <div v-if="upNext.length" class="mt-5 text-left">
-            <p class="mb-2 text-xs font-semibold text-muted">{{ t('win.upNext') }}</p>
+            <p class="mb-2 text-sm font-semibold text-fg/85">{{ t('win.upNext') }}</p>
             <div class="grid gap-2">
               <RouterLink
                 v-for="g in upNext"

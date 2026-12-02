@@ -19,6 +19,7 @@ const sparkles = [
         <stop offset="1" stop-color="var(--b)" />
       </linearGradient>
     </svg>
+    <span class="absolute inset-[24%] rounded-full bg-ink" />
     <CheckBadgeIcon class="relative size-full animate-pop fill-[url(#flawless)]" />
     <SparklesIcon v-for="sparkle in sparkles" :key="sparkle" class="absolute animate-twinkle text-(--b)" :class="sparkle" />
   </div>
