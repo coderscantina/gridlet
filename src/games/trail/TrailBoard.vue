@@ -7,7 +7,7 @@ import { cellsAlong, mix, pointOnGrid, samples, type GridPoint } from '@/core/gr
 import type { BoardEmits, BoardProps } from '@/core/types'
 import { colOf, rowOf } from '@/lib/grid'
 import { adjacency, type TrailPuzzle } from './generator'
-import { expectedAfter, steer, type Point } from './routing'
+import { expectedAfter, rejoin, steer, type Point } from './routing'
 import type { TrailState } from '.'
 
 const props = defineProps<BoardProps<TrailPuzzle, TrailState>>()
@@ -21,6 +21,8 @@ const BURST = Array.from({ length: 8 }, (_, k) => ({ dx: Math.cos((k * Math.PI) 
 const hit = ref<HTMLElement>()
 const dragging = ref(false)
 const pointer = ref<Point | null>(null)
+/** The finger ran over the line. The line waits until the finger is back at its head. */
+const astray = ref(false)
 const shaking = ref(false)
 const blockedCell = ref<number | null>(null)
 /** Index of the first segment of the latest multi-cell move; later segments draw in one after another. */
@@ -39,9 +41,9 @@ const startCell = computed(() => props.puzzle.numbers.indexOf(1))
 const x = (cell: number) => colOf(cell, size.value) + 0.5
 const y = (cell: number) => rowOf(cell, size.value) + 0.5
 const colorAt = (i: number) => mix('var(--a)', 'var(--b)', i / Math.max(1, size.value ** 2 - 1))
-/** Delay for segment `i` (or path cell `i + 1`) so a routed move draws in order. */
 /** Per-segment spacing of the win wave, so it finishes as the shell's chord lands. */
 const waveStep = computed(() => Math.min(STEP_MS, 700 / Math.max(1, path.value.length)))
+/** Delay for segment `i` (or path cell `i + 1`) so a routed move draws in order. */
 const delayOf = (i: number) => (i >= batchStart.value ? (i - batchStart.value) * STEP_MS : 0)
 
 const segments = computed(() =>
@@ -89,7 +91,7 @@ const tip = computed<Point | null>(() => {
   const r = rowOf(head.value, size.value) + (horizontal ? 0 : Math.sign(dy))
   const c = colOf(head.value, size.value) + (horizontal ? Math.sign(dx) : 0)
   const inside = r >= 0 && c >= 0 && r < size.value && c < size.value
-  const open = inside && canEnter(head.value, r * size.value + c)
+  const open = !astray.value && inside && canEnter(head.value, r * size.value + c)
   const length = open ? Math.min(reach, 0.85) : Math.min(reach * 0.12, 0.1)
   return horizontal ? { x: from.x + Math.sign(dx) * length, y: from.y } : { x: from.x, y: from.y + Math.sign(dy) * length }
 })
@@ -105,12 +107,12 @@ function reject(cell: number) {
 /** True until the current gesture or key press changes something; the first change records an undo point. */
 let fresh = false
 
-/** Applies a new path. Added cells play as a quick rising run, timed with their draw-in. */
 /** Path emitted but not yet back as a prop, so events in the same tick build on it instead of a stale one. */
 let pending: number[] | null = null
 watch(path, () => (pending = null))
 const livePath = () => pending ?? path.value
 
+/** Applies a new path. Added cells play as a quick rising run, timed with their draw-in. */
 function apply(next: number[]) {
   if (fresh) emit('checkpoint')
   fresh = false
@@ -135,7 +137,10 @@ let blocked = false
 
 /** One step toward `cell` from `current`: shakes once on an out-of-order checkpoint. Returns the new path or null. */
 function steerFrom(current: number[], cell: number, point: Point): number[] | null {
-  const next = steer(props.puzzle, adj.value, current, cell, point)
+  if (cell === current.at(-1)) astray.value = false
+  else if (current.includes(cell)) astray.value = true
+  const next = astray.value ? rejoin(props.puzzle, adj.value, current, cell) : steer(props.puzzle, adj.value, current, cell, point)
+  if (next) astray.value = false
   const num = props.puzzle.numbers[cell]!
   const outOfOrder = num > 0 && num !== expectedAfter(props.puzzle, current) && !current.includes(cell)
   if (outOfOrder && rejected !== cell && (!next || next.at(-1) !== cell)) reject(cell)
@@ -150,17 +155,21 @@ function steerFrom(current: number[], cell: number, point: Point): number[] | nu
 let followed: GridPoint | null = null
 
 function onPointerDown(e: PointerEvent) {
-  if (props.solved || !hit.value) return
+  // A second finger or a right click must not cut the line.
+  if (props.solved || !hit.value || !e.isPrimary || e.button !== 0) return
   const point = pointOnGrid(hit.value, e, size.value, size.value)
   hit.value.setPointerCapture(e.pointerId)
   dragging.value = true
   pointer.value = followed = point
   rejected = null
   blocked = false
+  astray.value = false
   fresh = true
   if (path.value.length) {
-    const next = steerFrom(path.value, point.cell, point)
-    if (next) apply(next)
+    // Only a press cuts the line back. Dragging over it never does.
+    const at = path.value.indexOf(point.cell)
+    const next = at === -1 ? steerFrom(path.value, point.cell, point) : path.value.slice(0, at + 1)
+    if (next && next.length !== path.value.length) apply(next)
     return
   }
   if (point.cell === startCell.value) return apply([point.cell])
@@ -173,7 +182,7 @@ function onPointerDown(e: PointerEvent) {
  * route the player drew. Routing only fills in where that track is blocked or skips cells.
  */
 function onPointerMove(e: PointerEvent) {
-  if (!dragging.value || props.solved || !hit.value || !followed || !livePath().length) return
+  if (!e.isPrimary || !dragging.value || props.solved || !hit.value || !followed || !livePath().length) return
   const el = hit.value
   const start = livePath()
   let current = start
@@ -192,7 +201,8 @@ function onPointerMove(e: PointerEvent) {
   if (current !== start) apply(current)
 }
 
-function onPointerUp() {
+function onPointerUp(e: PointerEvent) {
+  if (!e.isPrimary) return
   dragging.value = false
   pointer.value = followed = null
 }

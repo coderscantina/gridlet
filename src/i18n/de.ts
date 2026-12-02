@@ -135,7 +135,7 @@ export default {
       name: 'Trail',
       tagline: 'Eine Linie. Jedes Feld. Der Reihe nach.',
       rules: {
-        a: 'Zieh eine einzige Linie, die bei 1 beginnt.',
+        a: 'Zieh eine einzige Linie, die bei 1 beginnt. Tippe auf ein Feld der Linie, um dorthin zurückzugehen.',
         b: 'Besuche die nummerierten Punkte der Reihe nach und ende auf dem letzten.',
         c: 'Fülle jedes Feld. Dicke Balken sind Mauern, die du nicht überqueren kannst.',
       },

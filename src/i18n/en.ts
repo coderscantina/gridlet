@@ -132,7 +132,7 @@ export default {
       name: 'Trail',
       tagline: 'One line. Every cell. In order.',
       rules: {
-        a: 'Draw a single line that starts at 1.',
+        a: 'Draw a single line that starts at 1. Tap any cell on it to go back to there.',
         b: 'Pass through the numbered dots in order and end on the last one.',
         c: 'Fill every cell. Thick bars are walls you cannot cross.',
       },

@@ -9,6 +9,9 @@ export interface Point {
 /** Extra steps a route may take beyond the straight distance before it feels like the game is playing itself. */
 const MAX_DETOUR = 4
 
+/** Steps the line catches up once the finger has run over it: just enough to forgive clipping a corner. */
+const MAX_REJOIN = 2
+
 const center = (cell: number, size: number): Point => ({ x: colOf(cell, size) + 0.5, y: rowOf(cell, size) + 0.5 })
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
@@ -48,16 +51,21 @@ function explore(puzzle: TrailPuzzle, adj: number[][], path: number[]) {
   return { parent, depth }
 }
 
+/** `path` extended to `goal`, which `explore` must have reached. */
+function extend(path: number[], goal: number, parent: Map<number, number>) {
+  const route: number[] = []
+  for (let cell = goal; cell !== path.at(-1); cell = parent.get(cell)!) route.push(cell)
+  return [...path, ...route.reverse()]
+}
+
 /**
- * Where the line goes when the pointer is over `target`: back along itself when the target
- * is on the line, the shortest legal way there when it is free, or as close to the pointer
- * as it can get when the target is out of reach or only reachable by a long detour. Null means the line stays put.
+ * Where the line goes when the pointer is over `target`: the shortest legal way there, or as close
+ * to the pointer as it can get when the target is out of reach or only reachable by a long detour.
+ * Null means the line stays put, which it always does over its own cells.
  */
 export function steer(puzzle: TrailPuzzle, adj: number[][], path: number[], target: number, pointer: Point): number[] | null {
   const head = path.at(-1)!
-  if (target === head) return null
-  const onLine = path.indexOf(target)
-  if (onLine !== -1) return path.slice(0, onLine + 1)
+  if (path.includes(target)) return null
 
   const { parent, depth } = explore(puzzle, adj, path)
   const reach =
@@ -74,9 +82,12 @@ export function steer(puzzle: TrailPuzzle, adj: number[][], path: number[], targ
       }
     }
   }
-  if (goal === undefined) return null
+  return goal === undefined ? null : extend(path, goal, parent)
+}
 
-  const route: number[] = []
-  for (let cell = goal; cell !== head; cell = parent.get(cell)!) route.push(cell)
-  return [...path, ...route.reverse()]
+/** Like `steer`, for a finger that ran over the line: only picks up again next to the head, never by a longer route. */
+export function rejoin(puzzle: TrailPuzzle, adj: number[][], path: number[], target: number): number[] | null {
+  if (path.includes(target)) return null
+  const { parent, depth } = explore(puzzle, adj, path)
+  return (depth.get(target) ?? Infinity) <= MAX_REJOIN ? extend(path, target, parent) : null
 }
