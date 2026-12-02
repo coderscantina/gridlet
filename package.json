@@ -8,9 +8,10 @@
     "build:api": "bun build api/lambda.ts --target=node --format=esm --minify --external='@aws-sdk/*' --outfile=dist-api/index.mjs",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
-    "lint": "oxlint src api",
-    "fmt": "oxfmt src api",
-    "test": "vitest run"
+    "lint": "oxlint src api scripts",
+    "fmt": "oxfmt src api scripts",
+    "test": "vitest run",
+    "quality": "bun scripts/quality.ts"
   },
   "devDependencies": {
     "@aws-sdk/client-dynamodb": "^3.1177.0",
