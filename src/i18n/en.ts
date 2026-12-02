@@ -90,6 +90,10 @@ export default {
     streak: 'One daily is enough to keep your day streak. Solve as many as you picked to fill the day. Other games count too.',
     done: 'Play {n} a day',
   },
+  legal: {
+    imprint: 'Imprint',
+    privacy: 'Privacy',
+  },
   mode: {
     daily: 'Daily #{n}',
     train: 'Practice',

@@ -16,6 +16,7 @@ Rules for Gridlet's look and feel. Settled through scored rounds; each rule list
 - Streak panel: glowing flame with the big number, "day streak", countdown chip, and the square week tiles that fill from the bottom by the share of dailies done. Scored 8. Lost: a plain sentence ("3 days in a row") with round day markers (round 1: "old flame is better, old week is better").
 - Game card, top to bottom: puzzle drawing on a gradient tint, name (largest text on the card) with one chip holding fire and ice counts, tagline reserving two lines so cards align, three stat tiles with the value above a one-line label, then one row of equal height: the gradient "Play today's" button or a green-tinted "Solved in" block, plus a filled "Practice" button. Scored 9. Lost: gradient icon tiles and stat tiles that competed with the name (round 2: "drastically improve information hierarchy"), and a stats sentence instead of tiles (round 1: "keep the stats cards").
 - Daily games: the picked games are cards under "Your daily games", with a "Choose" button beside the heading. The others are compact rows under "More games". Three or six cards make rows of three on wide screens. The week tiles fill by the goal of their own day, so a new choice never changes the past.
+- Footer: imprint and privacy as plain muted text links to coderscantina.com, below the streak rules.
 
 ## Play
 

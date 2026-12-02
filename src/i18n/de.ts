@@ -93,6 +93,10 @@ export default {
     streak: 'Ein Tagesrätsel reicht, damit deine Serie weiterläuft. Löse so viele, wie du ausgewählt hast, um den Tag zu füllen. Andere Spiele zählen auch.',
     done: '{n} am Tag spielen',
   },
+  legal: {
+    imprint: 'Impressum',
+    privacy: 'Datenschutz',
+  },
   mode: {
     daily: 'Tagesrätsel #{n}',
     train: 'Üben',

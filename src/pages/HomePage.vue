@@ -24,6 +24,13 @@ const { t, locale } = useI18n()
 const progress = useProgress()
 const { picks, others, level } = useRotation()
 const choosing = ref(false)
+
+/** Gridlet is published by Coder's Cantina. Its website has these pages in English only. */
+const legal = {
+  imprint: 'https://www.coderscantina.com/legal/imprint',
+  privacy: 'https://www.coderscantina.com/legal/data-privacy',
+} as const
+
 const { player, openDialog } = usePlayer()
 const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 1000) })
 
@@ -140,6 +147,19 @@ const countdown = computed(() => formatTime(msUntilTomorrow(now.value)))
       </section>
 
       <p class="mt-12 max-w-2xl text-sm leading-relaxed text-muted">{{ t('home.streakRules', { max: MAX_FREEZES }) }}</p>
+
+      <footer class="mt-8 flex gap-6 border-t border-line pt-3 text-sm text-muted">
+        <a
+          v-for="(href, page) in legal"
+          :key="page"
+          :href="href"
+          target="_blank"
+          rel="noopener"
+          class="rounded-lg py-2 transition-colors outline-none hover:text-fg focus-visible:ring-1 focus-visible:ring-fg/70"
+        >
+          {{ t(`legal.${page}`) }}
+        </a>
+      </footer>
     </div>
     <RotationDialog v-model:open="choosing" />
   </div>
