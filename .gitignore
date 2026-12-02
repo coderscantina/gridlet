@@ -3,3 +3,4 @@ dist
 dist-api
 *.local
 .DS_Store
+.demo
