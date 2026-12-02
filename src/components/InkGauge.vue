@@ -3,10 +3,10 @@ import { PaintBrushIcon, PencilIcon, SparklesIcon } from '@heroicons/vue/16/soli
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const props = defineProps<{ reserve: number; drops: number; flawless: boolean; solved: boolean }>()
+const props = defineProps<{ reserve: number; spent: number; flawless: boolean; solved: boolean }>()
 const { t } = useI18n()
 
-const left = computed(() => Math.max(0, props.reserve - props.drops))
+const left = computed(() => Math.max(0, props.reserve - props.spent))
 </script>
 
 <template>

@@ -15,7 +15,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { celebrate } from '@/core/confetti'
 import { dailyDifficulty, dailySeed } from '@/core/daily'
 import { feedback, WAVE_MS } from '@/core/feedback'
-import { draw, drawHint, dropsOf, freshInk, goBack, inkReserve, spill, type Ink } from '@/core/ink'
+import { draw, drawHint, dropsOf, freshInk, goBack, inkReserve, inkSpent, spill, type Ink } from '@/core/ink'
 import { useOutbox } from '@/core/outbox'
 import { useProgress, type WinOutcome } from '@/core/progress'
 import { findGame } from '@/core/registry'
@@ -54,7 +54,8 @@ const reserve = inkReserve[difficulty]
 const strokes = (s: unknown) => game.strokes(puzzle, s)
 const ink = shallowRef<Ink>(session?.ink ?? freshInk(strokes(state.value)))
 const drops = computed(() => earlier?.drops ?? dropsOf(ink.value))
-const dry = computed(() => drops.value >= reserve)
+const spent = computed(() => inkSpent(hints.value, drops.value))
+const dry = computed(() => spent.value >= reserve)
 const history = shallowRef<unknown[]>([])
 const stopwatch = useStopwatch(earlier?.ms ?? session?.ms ?? 0)
 if (earlier) stopwatch.stop()
@@ -85,7 +86,7 @@ function commit(next: unknown) {
   if (!solved.value && game.isSolved(puzzle, next)) win()
 }
 
-/** A change the player made on the board. Undo, hints and clearing go straight to `commit`, they cost no ink. */
+/** A change the player made on the board. Undo, hints and clearing go straight to `commit`, they aren't strokes of the player. */
 function play(next: unknown) {
   ink.value = draw(ink.value, strokes(state.value), strokes(next))
   commit(next)
@@ -113,7 +114,7 @@ function hint() {
   checkpoint()
   hints.value++
   feedback.hint()
-  ink.value = drawHint(ink.value, strokes(next))
+  ink.value = drawHint(ink.value, strokes(state.value), strokes(next))
   commit(next)
 }
 
@@ -221,7 +222,7 @@ const winProps = computed(() => ({
       >
         <div class="h-full rounded-full bg-(--a) transition-[width] duration-300 ease-out" :style="{ width: `${fraction * 100}%` }" />
       </div>
-      <InkGauge class="mt-3" :reserve="reserve" :drops="drops" :flawless="!hints && !drops" :solved="solved" />
+      <InkGauge class="mt-3" :reserve="reserve" :spent="spent" :flawless="!spent" :solved="solved" />
     </div>
 
     <div ref="boardWrap" class="mt-2 flex min-h-64 flex-1 flex-col items-center justify-center [container-type:size]">

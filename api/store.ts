@@ -1,4 +1,5 @@
 import type { Player } from '@/core/contract'
+import { inkSpent } from '@/core/ink'
 import type { GameId } from '@/core/registry'
 
 export interface Passkey {
@@ -53,9 +54,6 @@ export interface Store {
   countResults(game: GameId, day: string, than?: Result): Promise<number>
 }
 
-/** A hint weighs as much as this many drops of ink. */
-const HINT_DROPS = 5
-
 /** Corrections count from this daily on, so nobody's earlier result moves. */
 const INK_FROM = '2026-12-04'
 export const countsInk = (day: string) => day >= INK_FROM
@@ -65,6 +63,6 @@ export const countsInk = (day: string) => day >= INK_FROM
  * to see, then time, then whoever was there first. The player id at the end keeps two results from ever being equal.
  */
 export const rankKey = ({ day, hints, drops = 0, ms, submittedAt, playerId }: Result) => {
-  const flaws = countsInk(day) ? String(hints * HINT_DROPS + drops).padStart(5, '0') : String(hints).padStart(4, '0')
+  const flaws = countsInk(day) ? String(inkSpent(hints, drops)).padStart(5, '0') : String(hints).padStart(4, '0')
   return [flaws, String(ms).padStart(9, '0'), String(submittedAt).padStart(13, '0'), playerId].join('#')
 }

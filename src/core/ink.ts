@@ -5,8 +5,14 @@ import type { Difficulty } from './types'
  * just turns to chalk. No Vue in here, the API imports it.
  */
 
-/** Drops to spend on corrections. */
+/** Drops to spend on corrections and hints. */
 export const inkReserve: Record<Difficulty, number> = { easy: 8, medium: 12, hard: 16 }
+
+/** What a hint costs: more than nearly any correction, so thinking again always beats asking. */
+const HINT_DROPS = 5
+
+/** All ink a run used. The gauge shows it and the leaderboard ranks by it, so both always agree. */
+export const inkSpent = (hints: number, drops: number) => hints * HINT_DROPS + drops
 
 /** What one stroke covers: a cell of a line, a whole rectangle or word, or a move by its position in the game. */
 export type Stroke = number[]
@@ -14,7 +20,7 @@ export type Stroke = number[]
 export interface Ink {
   /** Everything covered so far, also what is no longer on the board. */
   covered: number[]
-  /** Drops spent on earlier corrections. */
+  /** Drops spent on earlier corrections. Hints are counted apart, see `inkSpent`. */
   spent: number
   /** Strokes made again since the player last went back. */
   redone: number
@@ -55,8 +61,15 @@ export function draw(ink: Ink, before: Stroke[], after: Stroke[]): Ink {
   }
 }
 
-/** Strokes a hint made. They cost no ink, but doing them again will. */
-export const drawHint = (ink: Ink, after: Stroke[]): Ink => ({ ...ink, covered: cover(ink, after) })
+/**
+ * Strokes a hint made. The hint has its own price, so they cost nothing more, but doing them again will.
+ * A hint that takes something back starts a new correction, just like the player going back.
+ */
+export const drawHint = (ink: Ink, before: Stroke[], after: Stroke[]): Ink => ({
+  ...ink,
+  covered: cover(ink, after),
+  back: ink.back || without(before, after).length > 0,
+})
 
 /** Undo and clearing cost nothing by themselves. What follows is a new correction. */
 export const goBack = (ink: Ink): Ink => ({ ...ink, back: true, slip: null })
