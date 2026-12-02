@@ -86,7 +86,10 @@ function play(notes: Note[]) {
   }
 }
 
-/** One buzz per sound, scaled to how much the moment matters: a tap per step, a long rolling run for a win. */
+/** Time a solved board lights up before the chord, the confetti and the kaboom land. */
+export const WAVE_MS = 750
+
+/** One buzz per sound, scaled to how much the moment matters: a tap per step, a kaboom for a win. */
 const buzz = {
   step: [14],
   back: [8],
@@ -94,7 +97,10 @@ const buzz = {
   checkpoint: [24, 40, 36],
   error: [45, 55, 45],
   hint: [18, 60, 18],
-  win: [40, 50, 40, 50, 60, 70, 160],
+  /** Pulses grow and close up over `WAVE_MS`, then 60 ms of silence so the kaboom hits harder. */
+  buildUp: [10, 90, 14, 75, 20, 60, 28, 48, 36, 36, 46, 24, 60, 14, 129],
+  /** One long blast, then aftershocks that fade out. */
+  kaboom: [260, 30, 110, 40, 70, 55, 45, 70, 28, 90, 16],
 } satisfies Record<string, Pattern>
 
 const PENTATONIC = [0, 2, 4, 7, 9]
@@ -104,6 +110,14 @@ function scale(step: number) {
   const i = ((step % 15) + 15) % 15
   const semis = PENTATONIC[i % 5]! + 12 * Math.floor(i / 5)
   return 261.63 * 2 ** (semis / 12)
+}
+
+/** A rising run of `count` notes, thinned out to 24. Returns the seconds between notes. */
+function playRun(count: number, interval: number, from = 0) {
+  const notes = Math.min(count, 24)
+  const spacing = (count * interval) / notes
+  play(Array.from({ length: notes }, (_, k) => ({ freq: scale(from + k), at: k * spacing, duration: 0.24, gain: 0.08 })))
+  return { notes, spacing }
 }
 
 export const feedback = {
@@ -133,13 +147,16 @@ export const feedback = {
     ])
     haptic(buzz.place)
   },
-  /** A rising run, one note per item, used when a word lands or a board lights up. */
-  sweep(count: number, interval = 0.045, from = 0) {
-    const notes = Math.min(count, 24)
-    const spacing = (count * interval) / notes
-    play(Array.from({ length: notes }, (_, k) => ({ freq: scale(from + k), at: k * spacing, duration: 0.24, gain: 0.08 })))
+  /** A rising run with a tap per note, used when a word lands. */
+  sweep(count: number, interval: number, from: number) {
+    const { notes, spacing } = playRun(count, interval, from)
     const ms = Math.round(spacing * 1000)
     haptic(Array.from({ length: Math.min(notes, 12) * 2 - 1 }, (_, k) => (k % 2 ? Math.max(ms - 14, 20) : 14)))
+  },
+  /** The board lights up: a rising run over a vibration that builds up to `win`. */
+  solved(count: number, interval: number) {
+    playRun(count, interval)
+    haptic(buzz.buildUp)
   },
   error() {
     play([
@@ -158,6 +175,6 @@ export const feedback = {
   win() {
     const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568]
     play(chord.map((freq, i) => ({ freq, at: i * 0.06, duration: 1.1, gain: 0.1 })))
-    haptic(buzz.win)
+    haptic(buzz.kaboom)
   },
 }

@@ -178,7 +178,7 @@ watch(
 
 watch(
   () => props.solved,
-  (now, was) => now && !was && feedback.sweep(8, 0.05),
+  (now, was) => now && !was && feedback.solved(8, 0.05),
 )
 </script>
 

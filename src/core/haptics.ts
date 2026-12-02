@@ -43,15 +43,38 @@ export const switchTouch = {
   },
 }
 
-/** Plays the pattern on Android. On iOS it is a single tick, and only while a finger is down on a `HapticSwitch`. */
+/** Makes the held switch tick on the next touchmove. Does nothing without a finger on it. */
+function tick() {
+  if (!held || crossing) return
+  crossing = true
+  onRight = !onRight
+  slide(held)
+  // WebKit reads the last layout, so make sure it has the new position.
+  held.getBoundingClientRect()
+}
+
+/** A tick has a fixed length, so longer buzzes become a run of ticks this far apart. */
+const TICK_MS = 50
+let timers: number[] = []
+
+/** Like `navigator.vibrate`, a new pattern replaces the running one. */
+function tickPattern(pattern: Pattern) {
+  timers.forEach(clearTimeout)
+  timers = []
+  let at = 0
+  pattern.forEach((ms, i) => {
+    if (i % 2 === 0)
+      for (let t = at; t < at + ms; t += TICK_MS) {
+        if (t) timers.push(window.setTimeout(tick, t))
+        else tick()
+      }
+    at += ms
+  })
+}
+
+/** Plays the pattern. On iOS only the parts during which a finger moves on a `HapticSwitch` are felt. */
 export function haptic(pattern: Pattern) {
   if (!useSettings().value.haptics) return
   if ('vibrate' in navigator) navigator.vibrate([...pattern])
-  else if (held && !crossing) {
-    crossing = true
-    onRight = !onRight
-    slide(held)
-    // WebKit reads the last layout, so make sure it has the new position.
-    held.getBoundingClientRect()
-  }
+  else if (isIOS) tickPattern(pattern)
 }

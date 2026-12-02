@@ -160,7 +160,7 @@ function onPointerUp() {
 
 watch(
   () => props.solved,
-  (now, was) => now && !was && feedback.sweep(rows.value + cols.value, 0.07),
+  (now, was) => now && !was && feedback.solved(rows.value + cols.value, 0.07),
 )
 </script>
 

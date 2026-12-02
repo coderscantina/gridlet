@@ -193,7 +193,7 @@ function onPointerUp() {
 
 watch(
   () => props.solved,
-  (now, was) => now && !was && feedback.sweep(path.value.length, waveStep.value / 1000),
+  (now, was) => now && !was && feedback.solved(path.value.length, waveStep.value / 1000),
 )
 
 const arrows: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }

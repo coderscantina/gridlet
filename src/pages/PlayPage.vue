@@ -11,7 +11,7 @@ import WinDialog from '@/components/WinDialog.vue'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { celebrate } from '@/core/confetti'
-import { feedback } from '@/core/feedback'
+import { feedback, WAVE_MS } from '@/core/feedback'
 import { useProgress, type WinOutcome } from '@/core/progress'
 import { dailyDifficulty, findGame } from '@/core/registry'
 import { loadSession, saveSession } from '@/core/session'
@@ -99,8 +99,6 @@ function reset() {
 }
 
 /** Boards light up in a wave first; the chord and confetti land as it finishes. */
-const WAVE_MS = 750
-
 function win() {
   solved.value = true
   stopwatch.stop()

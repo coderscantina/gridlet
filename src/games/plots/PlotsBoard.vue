@@ -126,7 +126,7 @@ function onPointerUp() {
 
 watch(
   () => props.solved,
-  (now, was) => now && !was && feedback.sweep(props.puzzle.clues.length, 0.06),
+  (now, was) => now && !was && feedback.solved(props.puzzle.clues.length, 0.06),
 )
 
 function onPointerCancel() {
