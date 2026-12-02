@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import AppControls from '@/components/AppControls.vue'
 import GameCard from '@/components/GameCard.vue'
 import GridletMark from '@/components/GridletMark.vue'
+import InstallButton from '@/components/InstallButton.vue'
 import StreakFlame from '@/components/StreakFlame.vue'
 import WeekStrip from '@/components/WeekStrip.vue'
 import { MAX_FREEZES, useProgress } from '@/core/progress'
@@ -52,7 +53,10 @@ const dayLevel = (day: string) => (progress.activeDays.value.get(day) ?? 0) / ga
           <GridletMark class="size-7" />
           {{ t('app.name') }}
         </RouterLink>
-        <AppControls />
+        <div class="flex items-center gap-1">
+          <InstallButton />
+          <AppControls />
+        </div>
       </header>
 
       <section data-shot="home-hero" class="mt-8 grid gap-8 md:grid-cols-[1fr_24rem] md:items-end">

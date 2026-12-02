@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import { Languages, Volume2, VolumeX } from 'lucide-vue-next'
+import { Languages, Vibrate, VibrateOff, Volume2, VolumeX } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
+import { haptic, hapticsSupported } from '@/core/haptics'
 import { useSettings } from '@/core/settings'
 import { locales } from '@/i18n'
 
 const settings = useSettings()
 const { t } = useI18n()
+
+/** Turning vibration on buzzes once, so the switch proves itself. */
+function toggleHaptics() {
+  settings.value.haptics = !settings.value.haptics
+  haptic([30])
+}
 
 function cycleLocale() {
   const i = locales.indexOf(settings.value.locale as (typeof locales)[number])
@@ -25,6 +32,17 @@ function cycleLocale() {
     >
       <Volume2 v-if="settings.sound" />
       <VolumeX v-else />
+    </Button>
+    <Button
+      v-if="hapticsSupported"
+      variant="ghost"
+      size="icon"
+      :aria-label="t('common.vibration')"
+      :aria-pressed="settings.haptics"
+      @click="toggleHaptics"
+    >
+      <Vibrate v-if="settings.haptics" />
+      <VibrateOff v-else />
     </Button>
     <Button variant="ghost" size="sm" :aria-label="t('common.language')" @click="cycleLocale">
       <Languages />

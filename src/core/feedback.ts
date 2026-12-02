@@ -1,3 +1,4 @@
+import { haptic, type Pattern } from './haptics'
 import { useSettings } from './settings'
 
 let ctx: AudioContext | null = null
@@ -66,9 +67,16 @@ function play(notes: Note[]) {
   }
 }
 
-function buzz(pattern: number | number[]) {
-  if (useSettings().value.haptics && 'vibrate' in navigator) navigator.vibrate(pattern)
-}
+/** One buzz per sound, scaled to how much the moment matters: a tap per step, a long rolling run for a win. */
+const buzz = {
+  step: [14],
+  back: [8],
+  place: [30],
+  checkpoint: [24, 40, 36],
+  error: [45, 55, 45],
+  hint: [18, 60, 18],
+  win: [40, 50, 40, 50, 60, 70, 160],
+} satisfies Record<string, Pattern>
 
 const PENTATONIC = [0, 2, 4, 7, 9]
 
@@ -83,10 +91,11 @@ export const feedback = {
   /** One step of a line or trace; `at` delays it so routed moves sound like a run. */
   step(i: number, at = 0) {
     play([{ freq: scale(i), at, duration: 0.16, gain: 0.09 }])
-    if (!at) buzz(3)
+    if (!at) haptic(buzz.step)
   },
   back() {
     play([{ freq: 196, duration: 0.07, gain: 0.05 }])
+    haptic(buzz.back)
   },
   checkpoint(i: number, at = 0) {
     const base = scale(i + 5)
@@ -95,7 +104,7 @@ export const feedback = {
       { freq: base * 1.5, at: at + 0.05, duration: 0.36, gain: 0.1 },
       { freq: base * 2, at: at + 0.1, duration: 0.42, gain: 0.06 },
     ])
-    buzz([8, 30, 14])
+    haptic(buzz.checkpoint)
   },
   place(i: number) {
     const base = scale(i + 4)
@@ -103,31 +112,33 @@ export const feedback = {
       { freq: base / 2, duration: 0.18, gain: 0.12 },
       { freq: base, at: 0.03, duration: 0.28, gain: 0.1 },
     ])
-    buzz(10)
+    haptic(buzz.place)
   },
   /** A rising run, one note per item, used when a word lands or a board lights up. */
   sweep(count: number, interval = 0.045, from = 0) {
     const notes = Math.min(count, 24)
     const spacing = (count * interval) / notes
     play(Array.from({ length: notes }, (_, k) => ({ freq: scale(from + k), at: k * spacing, duration: 0.24, gain: 0.08 })))
-    buzz(Array.from({ length: Math.min(notes, 6) }, () => 6))
+    const ms = Math.round(spacing * 1000)
+    haptic(Array.from({ length: Math.min(notes, 12) * 2 - 1 }, (_, k) => (k % 2 ? Math.max(ms - 14, 20) : 14)))
   },
   error() {
     play([
       { freq: 130, duration: 0.14, voice: 'square', gain: 0.045 },
       { freq: 98, at: 0.07, duration: 0.18, voice: 'square', gain: 0.045 },
     ])
-    buzz([12, 40, 12])
+    haptic(buzz.error)
   },
   hint() {
     play([
       { freq: 784, duration: 0.3, gain: 0.07 },
       { freq: 1175, at: 0.09, duration: 0.45, gain: 0.05 },
     ])
+    haptic(buzz.hint)
   },
   win() {
     const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568]
     play(chord.map((freq, i) => ({ freq, at: i * 0.06, duration: 1.1, gain: 0.1 })))
-    buzz([20, 50, 20, 50, 60])
+    haptic(buzz.win)
   },
 }

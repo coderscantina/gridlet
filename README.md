@@ -6,7 +6,7 @@ Four small logic puzzles. A fresh set every morning, endless practice in between
 
 ![Gridlet on a phone: home, Fuse and Weave](docs/screenshots.png)
 
-Built for the phone first. Add it to your home screen and it opens full screen like an app. Progress lives in your browser: no account, no ads.
+Built for the phone first. Install it (the Install button on Android, Share → Add to Home Screen on iPhone) and it opens full screen, works offline and buzzes along with every move. Progress lives on your device: no account, no ads.
 
 ## The games
 
@@ -52,3 +52,7 @@ Look and feel rules live in [docs/design.md](docs/design.md).
 ## Deployment
 
 Every push to `main` runs lint, tests and the build, then syncs `dist/` to a private S3 bucket behind CloudFront ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)). Hashed bundles are cached for a year; everything else revalidates on each visit. The bucket, distribution and the GitHub OIDC deploy role are defined in [infra/template.yaml](infra/template.yaml).
+
+## License
+
+[MIT](LICENSE)

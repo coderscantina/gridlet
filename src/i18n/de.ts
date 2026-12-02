@@ -8,7 +8,18 @@ export default {
   common: {
     close: 'Schließen',
     sound: 'Ton',
+    vibration: 'Vibration',
     language: 'Sprache',
+  },
+  install: {
+    button: 'Installieren',
+    title: 'Gridlet installieren',
+    lead: 'Leg es auf den Home-Bildschirm: Es öffnet im Vollbild und läuft auch offline.',
+    ios: {
+      a: 'Tippe in Safari auf Teilen.',
+      b: 'Wähle "Zum Home-Bildschirm".',
+      c: 'Öffne Gridlet vom Home-Bildschirm aus.',
+    },
   },
   home: {
     greeting: {

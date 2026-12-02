@@ -6,7 +6,18 @@ export default {
   common: {
     close: 'Close',
     sound: 'Sound',
+    vibration: 'Vibration',
     language: 'Language',
+  },
+  install: {
+    button: 'Install',
+    title: 'Install Gridlet',
+    lead: 'Add it to your home screen and it opens full screen and works offline.',
+    ios: {
+      a: "Tap the Share button in Safari's toolbar.",
+      b: 'Choose "Add to Home Screen".',
+      c: 'Open Gridlet from your home screen.',
+    },
   },
   home: {
     greeting: {
