@@ -2,7 +2,7 @@
 import { useClipboard, useTransition } from '@vueuse/core'
 import { LightBulbIcon, PaintBrushIcon, PencilIcon, TrophyIcon } from '@heroicons/vue/16/solid'
 import { ArrowRightIcon, CheckIcon, ShareIcon } from '@heroicons/vue/20/solid'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -13,7 +13,7 @@ import { useRotation } from '@/core/rotation'
 import type { Difficulty, Mode } from '@/core/types'
 import { prefersCalm } from '@/lib/motion'
 import { formatTime } from '@/lib/utils'
-import FlawlessSeal from './FlawlessSeal.vue'
+import { FlawlessEmblem, nextPraise } from './emblems'
 import LeaderboardPanel from './LeaderboardPanel.vue'
 import SnowflakeMark from './SnowflakeMark.vue'
 import StreakFlame from './StreakFlame.vue'
@@ -37,15 +37,14 @@ const props = defineProps<{
 const emit = defineEmits<{ next: [] }>()
 const open = defineModel<boolean>('open', { required: true })
 
-const { t, tm, rt } = useI18n()
+const { t } = useI18n()
 const progress = useProgress()
 const { picks } = useRotation()
 const { copy, copied } = useClipboard({ legacy: true })
 
-const titles = computed(() => tm('win.titles') as unknown as string[])
-const titleIndex = ref(Math.floor(Math.random() * 5))
+const praise = nextPraise()
 const flawless = computed(() => !props.hints && !props.drops)
-const title = computed(() => (flawless.value ? t('win.flawlessTitle') : rt(titles.value[titleIndex.value % titles.value.length]!)))
+const title = computed(() => (flawless.value ? t('win.flawlessTitle') : t(`win.titles.${praise.title}`)))
 
 const time = useTemplateRef('time')
 /** The clock has counted up to the result and lands on it. */
@@ -124,16 +123,16 @@ async function share() {
   <Dialog v-model:open="open">
     <DialogContent class="text-center" :style="{ '--a': game.accent[0], '--b': game.accent[1] }">
       <div
-        class="pointer-events-none absolute inset-x-0 top-0 bg-linear-to-b to-transparent"
-        :class="flawless ? 'h-64 from-(--a)/28' : 'h-40 from-(--a)/18'"
+        class="pointer-events-none absolute inset-x-0 top-0 h-64 bg-linear-to-b to-transparent"
+        :class="flawless ? 'from-(--a)/28' : 'from-(--a)/18'"
       />
       <div class="relative">
         <p class="text-sm font-semibold text-fg/85">
           {{ t(`games.${game.id}.name`) }} · {{ mode === 'daily' ? t('mode.daily', { n: dayNumber }) : t(`difficulty.${difficulty}`) }}
         </p>
-        <FlawlessSeal v-if="flawless" class="mx-auto mt-4 mb-1 w-24" />
-        <DialogTitle class="mt-1 animate-stamp text-4xl [animation-delay:120ms]">{{ title }}</DialogTitle>
-        <p v-if="flawless" class="mt-1 animate-rise font-semibold text-fg/85 [animation-delay:200ms]">{{ t('win.flawlessLead') }}</p>
+        <component :is="flawless ? FlawlessEmblem : praise.emblem" class="mx-auto mt-5 mb-3 w-24 short:w-20" />
+        <DialogTitle class="mt-1 animate-stamp text-4xl [animation-delay:320ms]">{{ title }}</DialogTitle>
+        <p v-if="flawless" class="mt-1 animate-rise font-semibold text-fg/85 [animation-delay:420ms]">{{ t('win.flawlessLead') }}</p>
         <DialogDescription class="sr-only">{{ t('win.time') }} {{ formatTime(ms) }}</DialogDescription>
 
         <p

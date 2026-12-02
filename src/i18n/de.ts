@@ -128,7 +128,7 @@ export default {
     left: 'Noch {left} von {reserve} Tropfen Tinte',
   },
   win: {
-    titles: ['Großartig!', 'Sitzt!', 'Geschmeidig.', 'Geschafft!', 'Messerscharf!'],
+    titles: { brilliant: 'Brillant!', nailed: 'Sitzt!', smooth: 'Geschmeidig.', gotIt: 'Geschafft!', sharp: 'Messerscharf!' },
     time: 'Zeit',
     hints: 'Tipps',
     streak: 'Serie',

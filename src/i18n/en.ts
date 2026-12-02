@@ -125,7 +125,7 @@ export default {
     left: '{left} of {reserve} drops of ink left',
   },
   win: {
-    titles: ['Brilliant!', 'Nailed it!', 'Smooth.', 'Got it!', 'Sharp!'],
+    titles: { brilliant: 'Brilliant!', nailed: 'Nailed it!', smooth: 'Smooth.', gotIt: 'Got it!', sharp: 'Sharp!' },
     time: 'Time',
     hints: 'Hints',
     streak: 'Streak',
