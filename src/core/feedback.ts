@@ -181,15 +181,17 @@ export const feedback = {
     ])
     haptic(buzz.breakThrough)
   },
-  /** Something slides over `count` cells until it is stopped: a chime per thing picked up, given by its cell, and a thud at the end. */
-  slide(count: number, interval: number, pickups: number[], from: number) {
-    const end = count * interval
+  /** Something slides until it is stopped. It gets to its cells at `arrivals`, in seconds: a chime per thing picked up, given by its cell, and a wet thud at the end. */
+  slide(arrivals: number[], pickups: number[], from: number) {
+    const end = Math.max(0, arrivals.at(-1)!)
+    const force = Math.min(1, arrivals.length / 6)
     play([
-      { freq: 392, duration: end + 0.05, gain: 0.03 },
-      { freq: 130, at: end, duration: 0.12, gain: 0.18 },
+      { freq: 240, to: 420 + force * 260, duration: end + 0.06, gain: 0.035 },
+      { freq: 170, to: 70, at: end, duration: 0.13 + force * 0.05, gain: 0.16 + force * 0.08 },
+      { freq: 900, to: 220, at: end, duration: 0.08, gain: 0.03 + force * 0.04, voice: 'noise' },
       ...pickups.flatMap((cell, k) => {
         const freq = scale(from + k + 5)
-        const at = (cell + 1) * interval
+        const at = Math.max(0, arrivals[cell]!)
         return [
           { freq, at, duration: 0.3, gain: 0.12 },
           { freq: freq * 1.5, at: at + 0.05, duration: 0.36, gain: 0.08 },

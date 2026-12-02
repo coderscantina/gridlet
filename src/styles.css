@@ -230,21 +230,6 @@
   }
 }
 
-/* Started from inline styles, where Tailwind can't see that they are used. */
-@keyframes stretch {
-  from {
-    scale: var(--from);
-  }
-}
-@keyframes settle {
-  from {
-    opacity: 0.75;
-  }
-  to {
-    opacity: 0.2;
-  }
-}
-
 @layer base {
   html {
     color-scheme: dark;
