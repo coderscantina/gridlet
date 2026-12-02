@@ -20,6 +20,7 @@ const buzz = {
   /** One long blast, then aftershocks that fade out. */
   kaboom: [260, 30, 110, 40, 70, 55, 45, 70, 28, 90, 16],
   erupt: [180, 25, 120, 25, 80],
+  huff: [26, 50, 12],
 } satisfies Record<string, Pattern>
 
 /** From the first part of the finale to its chord. */
@@ -204,6 +205,22 @@ export const feedback = {
       { freq: 4200, to: 140, duration: 0.9, gain: 0.26, voice: 'noise' },
     ])
     haptic(buzz.erupt)
+  },
+  /** One beat of a flame that burns blue. They come so fast that they feel like one long buzz. */
+  blaze() {
+    play([
+      { freq: 98, to: 92, duration: 0.12, gain: 0.12, voice: 'mallet' },
+      { freq: 3400, to: 1800, duration: 0.14, gain: 0.05, voice: 'noise' },
+    ])
+    haptic([75])
+  },
+  /** An angry flame is let go. Also ends whatever still vibrates. */
+  huff() {
+    play([
+      { freq: 900, to: 110, duration: 0.5, gain: 0.16, voice: 'noise' },
+      { freq: 150, to: 60, duration: 0.3, gain: 0.12, voice: 'mallet' },
+    ])
+    haptic(buzz.huff)
   },
   win() {
     const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568]

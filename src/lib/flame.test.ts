@@ -28,7 +28,7 @@ test('every sheet is drawable, also on a line of one point', () => {
 test('a standing flame has a path per sheet, from the first spark on', () => {
   for (const size of [0.02, 1])
     for (const rage of [0, 0.03, 1]) {
-      const paths = standing(size, 1.3, rage)
+      const { paths } = standing(size, 1.3, rage, rage)
       expect(paths).toHaveLength(sheets.length)
       expect(paths.join('')).not.toMatch(/NaN|Infinity/)
     }

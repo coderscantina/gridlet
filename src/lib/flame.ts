@@ -65,8 +65,8 @@ export function spine(line: readonly Point[], length: number, tongue: number, ti
   return points
 }
 
-/** Outline of one sheet: round at the head, licking along its sides, and pointed at the tip. `wild` is how far the sides lick. */
-export function sheetPath(middle: readonly Point[], { radius, reach }: Sheet, size: number, time: number, wild = 0.55): string {
+/** Outline of one sheet: round at the head, licking along its sides, and pointed at the tip. `rage` makes it lean and jagged. */
+export function sheetPath(middle: readonly Point[], { radius, reach }: Omit<Sheet, 'color'>, size: number, time: number, rage = 0): string {
   const count = Math.max(3, Math.round(middle.length * reach))
   const left: Point[] = []
   const right: Point[] = []
@@ -76,12 +76,12 @@ export function sheetPath(middle: readonly Point[], { radius, reach }: Sheet, si
     const last = middle[Math.max(0, Math.min(i, middle.length - 1) - 1)]!
     const heading = Math.atan2(next.y - last.y, next.x - last.x)
     const u = i / (count - 1)
-    const taper = (1 - u) ** 0.9 * Math.min(1, 0.82 + u * 1.6)
+    const taper = (1 - u) ** (0.9 + rage * 0.45) * Math.min(1, 0.82 + u * 1.6)
     for (const side of [-1, 1]) {
       const normal = { x: -Math.sin(heading) * side, y: Math.cos(heading) * side }
       // Tongues travel towards the tip, and stand higher on the side that faces up.
       const lick = Math.sin(i * 0.62 - time * 17 + side * 1.7) * 0.6 + Math.sin(i * 0.31 - time * 11 - side + radius * 9) * 0.4
-      const wide = radius * size * taper * (1 + lick * wild * Math.min(1, u * 2.2) + Math.max(0, -normal.y) * 0.3 * u)
+      const wide = radius * size * taper * (1 + lick * (0.55 + rage * 0.3) * Math.min(1, u * 2.2) + Math.max(0, -normal.y) * 0.3 * u)
       const point = { x: here.x + normal.x * wide, y: here.y + normal.y * wide }
       if (side < 0) left.push(point)
       else right.push(point)
@@ -104,25 +104,79 @@ const tongues = [
   { x: 0, y: 0, width: 0.92, height: 1.05, pace: 0.54, phase: 0 },
 ]
 
-/** Only an angry flame has them. They shoot out to the sides and curl up. */
-const horns = [
-  { x: -0.24, y: -0.04, width: 0.56, height: 0.92, pace: 0.66, phase: 1.2, lean: -1.25 },
-  { x: 0.24, y: -0.04, width: 0.56, height: 0.98, pace: 0.6, phase: 3.3, lean: 1.25 },
+/** Only an angry flame has them: thin ones that shoot out to the sides and curl up, and spikes in between. */
+const spikes = [
+  { x: -0.2, y: 0, width: 0.4, height: 1.02, pace: 0.8, phase: 1.2, lean: -1.45 },
+  { x: 0.2, y: 0, width: 0.4, height: 1.08, pace: 0.74, phase: 3.3, lean: 1.45 },
+  { x: -0.12, y: -0.04, width: 0.46, height: 0.98, pace: 0.9, phase: 5.1, lean: -0.6 },
+  { x: 0.13, y: -0.04, width: 0.44, height: 0.9, pace: 0.96, phase: 0.6, lean: 0.62 },
 ]
 
+/** In anger the sheets are narrower and reach further, around a long white core. */
+const lean: Omit<Sheet, 'color'>[] = [
+  { radius: 0.47, reach: 1 },
+  { radius: 0.35, reach: 0.88 },
+  { radius: 0.215, reach: 0.74 },
+  { radius: 0.115, reach: 0.6 },
+]
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+
+/** Shoots out fast and draws back slowly. 0..1. */
+const whip = (at: number) => (1 - (at % 1)) ** 2 * Math.min(1, (at % 1) * 9)
+
+interface Standing {
+  /** One per sheet. */
+  paths: string[]
+  /** Where the tongues end, the tallest one first. */
+  tips: Point[]
+}
+
 /**
- * A standing flame, one path per sheet. The tongues dance at their own pace and melt into one shape.
- * `rage` is 0 for a calm flame and 1 for an angry one.
+ * A standing flame. The tongues dance at their own pace and melt into one shape.
+ * `rage` is 0 for a calm flame and 1 for an angry one. `fury` pulls an angry one together into a jet.
  */
-export function standing(size: number, time: number, rage = 0): string[] {
-  const all = [
-    ...tongues.map((tongue) => ({ ...tongue, lean: 0 })),
-    ...(rage > 0.02 ? horns.map((horn) => ({ ...horn, width: horn.width * Math.min(1, rage * 2), height: horn.height * rage })) : []),
-  ]
-  const parts = all.map(({ x, y, width, height, pace, phase, lean }) => {
-    const at = time * pace + phase
+export function standing(size: number, time: number, rage = 0, fury = 0): Standing {
+  const calm = tongues.map((tongue, i) => {
+    const at = time * tongue.pace + tongue.phase
     const stretch = 1 + Math.sin(at * 5.3) * 0.1 + Math.sin(at * 8.9) * 0.06
-    return { middle: spine([{ x, y }], 0, height * size * stretch, at, lean), width: width * size, at }
+    const main = i === tongues.length - 1
+    const middle = spine([tongue], 0, tongue.height * size * stretch, at)
+    return {
+      main,
+      middle: grow(middle, main ? 1 + rage * (0.42 + fury * 0.06) : 1),
+      width: tongue.width * size * (main ? 1 : 1 - rage * 0.25),
+      at,
+    }
   })
-  return sheets.map((sheet) => parts.map(({ middle, width, at }) => sheetPath(middle, sheet, width, at, 0.55 + rage * 0.35)).join(''))
+  const angry = (rage > 0.02 ? spikes : []).map((spike) => {
+    const at = time * spike.pace + spike.phase
+    const middle = spine([spike], 0, spike.height * size, at, spike.lean * (1 - fury * 0.45))
+    return {
+      main: false,
+      middle: grow(middle, rage * (0.72 + whip(at * 2.3) * 0.55)),
+      width: spike.width * size * Math.min(1, rage * 2),
+      at,
+    }
+  })
+  const parts = [...calm, ...angry]
+  return {
+    paths: sheets.map((sheet, i) => {
+      const radius = mix(sheet.radius, lean[i]!.radius, rage)
+      const reach = mix(sheet.reach, lean[i]!.reach, rage)
+      // Only the middle tongue keeps its core, or they would melt into one big blob.
+      const core = (main: boolean) => (main || i < sheets.length - 1 ? 1 : 1 - rage)
+      return parts
+        .filter(({ main }) => core(main) > 0.02)
+        .map(({ main, middle, width, at }) => sheetPath(middle, { radius: radius * core(main), reach }, width, at, rage))
+        .join('')
+    }),
+    tips: parts.map(({ middle }) => middle.at(-1)!).sort((a, b) => a.y - b.y),
+  }
+}
+
+/** Stretches a tongue from where it stands. `spine` only knows whole steps, which would make quick changes jump. */
+function grow(middle: Point[], by: number): Point[] {
+  const [foot] = middle as [Point]
+  return middle.map(({ x, y }) => ({ x: foot.x + (x - foot.x) * by, y: foot.y + (y - foot.y) * by }))
 }
