@@ -1,0 +1,238 @@
+<script setup lang="ts">
+import { onKeyStroke, useEventListener } from '@vueuse/core'
+import { ChevronLeft, CircleHelp, Lightbulb, RotateCcw, Shuffle, Undo2 } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import AppControls from '@/components/AppControls.vue'
+import RulesDialog from '@/components/RulesDialog.vue'
+import WinDialog from '@/components/WinDialog.vue'
+import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { celebrate } from '@/core/confetti'
+import { feedback } from '@/core/feedback'
+import { useProgress, type WinOutcome } from '@/core/progress'
+import { dailyDifficulty, findGame } from '@/core/registry'
+import { loadSession, saveSession } from '@/core/session'
+import { useSettings } from '@/core/settings'
+import { useStopwatch } from '@/core/stopwatch'
+import { difficulties, type Difficulty, type GameDefinition, type Mode } from '@/core/types'
+import { puzzleNumber } from '@/lib/dates'
+import { hashString, randomSeed } from '@/lib/random'
+import { formatTime } from '@/lib/utils'
+
+const props = defineProps<{ gameId: string; mode: Mode }>()
+
+const route = useRoute()
+const router = useRouter()
+const { t } = useI18n()
+const progress = useProgress()
+const settings = useSettings()
+
+const entry = findGame(props.gameId)!
+const game: GameDefinition = entry
+const day = progress.today
+const isDaily = props.mode === 'daily'
+const difficulty = (isDaily ? dailyDifficulty(day) : route.query.level) as Difficulty
+const seed = isDaily ? hashString(`${game.id}:${day}`) : Number(route.query.seed)
+const puzzle = game.generate(seed, difficulty)
+
+const earlier = isDaily ? progress.dailyResult(game.id) : undefined
+const session = isDaily ? loadSession(game.id, day) : null
+const state = shallowRef(session?.state ?? game.initialState(puzzle))
+const solved = ref(Boolean(earlier))
+const hints = ref(earlier?.hints ?? session?.hints ?? 0)
+const undos = ref(earlier?.undos ?? session?.undos ?? 0)
+const history = shallowRef<unknown[]>([])
+const stopwatch = useStopwatch(earlier?.ms ?? session?.ms ?? 0)
+if (earlier) stopwatch.stop()
+
+const outcome = ref<WinOutcome | null>(null)
+const showWin = ref(false)
+const showRules = ref(!settings.value.seenRules.includes(game.id))
+const boardWrap = ref<HTMLElement>()
+
+const fraction = computed(() => (solved.value ? 1 : game.progress(puzzle, state.value)))
+const accent = { '--a': game.accent[0], '--b': game.accent[1] }
+const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
+
+function persist() {
+  if (!isDaily) return
+  saveSession(game.id, day, { state: state.value, ms: stopwatch.elapsed.value, hints: hints.value, undos: undos.value })
+}
+
+function commit(next: unknown) {
+  state.value = next
+  persist()
+  if (!solved.value && game.isSolved(puzzle, next)) win()
+}
+
+function checkpoint() {
+  history.value = [...history.value, state.value]
+}
+
+function undo() {
+  const previous = history.value.at(-1)
+  if (solved.value || previous === undefined) return
+  history.value = history.value.slice(0, -1)
+  undos.value++
+  feedback.back()
+  commit(previous)
+}
+
+function hint() {
+  if (solved.value) return
+  const next = game.hint(puzzle, state.value)
+  if (next === null) return
+  checkpoint()
+  hints.value++
+  feedback.hint()
+  commit(next)
+}
+
+function reset() {
+  if (solved.value) return
+  checkpoint()
+  feedback.back()
+  commit(game.initialState(puzzle))
+}
+
+/** Boards light up in a wave first; the chord and confetti land as it finishes. */
+const WAVE_MS = 750
+
+function win() {
+  solved.value = true
+  stopwatch.stop()
+  setTimeout(() => {
+    feedback.win()
+    const box = boardWrap.value?.getBoundingClientRect()
+    celebrate([...game.accent, '#ffffff', '#ff9f1c'], box && { x: box.left + box.width / 2, y: box.top + box.height / 2 })
+  }, WAVE_MS)
+  outcome.value = progress.recordWin(
+    game.id,
+    { seed, difficulty, ms: Math.round(stopwatch.elapsed.value), hints: hints.value, undos: undos.value },
+    isDaily ? day : null,
+  )
+  persist()
+  setTimeout(() => (showWin.value = true), WAVE_MS + 1100)
+}
+
+/** Replaces the history entry, so a back gesture leaves training instead of replaying old puzzles. */
+function newPuzzle(level: Difficulty = difficulty) {
+  settings.value.trainDifficulty = level
+  void router.replace({ name: 'play', params: { gameId: game.id, mode: 'train' }, query: { seed: randomSeed(), level } })
+}
+
+const trainLevel = computed({ get: () => difficulty, set: (level: Difficulty) => newPuzzle(level) })
+
+watch(showRules, (open) => {
+  if (!open && !settings.value.seenRules.includes(game.id)) settings.value.seenRules = [...settings.value.seenRules, game.id]
+})
+
+onKeyStroke(['z', 'Z'], (e) => {
+  if (!(e.metaKey || e.ctrlKey)) return
+  e.preventDefault()
+  undo()
+})
+onKeyStroke(['h', 'H'], (e) => !e.metaKey && !e.ctrlKey && hint())
+onKeyStroke(['n', 'N'], (e) => !isDaily && !e.metaKey && !e.ctrlKey && newPuzzle())
+
+useEventListener('pagehide', persist)
+onBeforeUnmount(persist)
+onMounted(() => boardWrap.value?.querySelector<HTMLElement>('[tabindex]')?.focus({ preventScroll: true }))
+
+const winProps = computed(() => ({
+  ms: earlier?.ms ?? stopwatch.elapsed.value,
+  hints: hints.value,
+  streak: outcome.value?.streak ?? progress.streak(game.id).count,
+  personalBest: outcome.value?.personalBest ?? false,
+  earnedFreeze: outcome.value?.earnedFreeze ?? false,
+}))
+</script>
+
+<template>
+  <div class="mx-auto flex h-dvh max-w-lg flex-col overflow-y-auto px-4 pt-[env(safe-area-inset-top)] pb-[max(1rem,env(safe-area-inset-bottom))]" :style="accent">
+    <div data-shot="play-top" class="shrink-0 pb-3 sm:pb-4">
+      <header class="flex items-center gap-2 py-3 sm:py-4">
+        <Button as-child variant="ghost" size="icon" :aria-label="t('play.back')">
+          <RouterLink to="/"><ChevronLeft class="size-6!" /></RouterLink>
+        </Button>
+        <div class="min-w-0 flex-1">
+          <h1 class="truncate font-display text-xl leading-tight font-bold">{{ t(`games.${game.id}.name`) }}</h1>
+          <p class="truncate text-sm text-muted">
+            {{ isDaily ? t('mode.daily', { n: puzzleNumber(day) }) : t('mode.train') }} · {{ t(`difficulty.${difficulty}`) }}
+          </p>
+        </div>
+        <span class="px-2 font-display text-xl font-semibold tabular-nums" role="timer" :aria-label="t('play.timer')">
+          {{ formatTime(stopwatch.elapsed.value) }}
+        </span>
+        <Button variant="ghost" size="icon" :aria-label="t('play.howToPlay')" @click="showRules = true">
+          <CircleHelp />
+        </Button>
+        <AppControls class="hidden sm:flex" />
+      </header>
+
+      <div v-if="!isDaily" class="mb-3 flex items-center justify-between gap-2 sm:mb-4">
+        <ToggleGroup v-model="trainLevel">
+          <ToggleGroupItem v-for="level in difficulties" :key="level" :value="level">{{ t(`difficulty.${level}`) }}</ToggleGroupItem>
+        </ToggleGroup>
+        <Button variant="ghost" size="sm" @click="newPuzzle()">
+          <Shuffle />
+          <span class="hidden sm:inline">{{ t('play.newPuzzle') }}</span>
+        </Button>
+      </div>
+
+      <div
+        class="h-1 overflow-hidden rounded-full bg-raised"
+        role="progressbar"
+        :aria-label="t('play.progress')"
+        :aria-valuenow="Math.round(fraction * 100)"
+        aria-valuemin="0"
+        aria-valuemax="100"
+      >
+        <div class="h-full rounded-full bg-(--a) transition-[width] duration-300 ease-out" :style="{ width: `${fraction * 100}%` }" />
+      </div>
+    </div>
+
+    <div ref="boardWrap" class="mt-2 flex min-h-64 flex-1 flex-col items-center justify-center [container-type:size]">
+      <component :is="game.board" :puzzle="puzzle" :state="state" :solved="solved" @update:state="commit" @checkpoint="checkpoint" />
+    </div>
+
+    <div v-if="earlier" class="mt-4 flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
+      <p class="font-semibold">{{ t('play.solvedBanner', { game: t(`games.${game.id}.name`) }) }}</p>
+      <Button variant="accent" size="sm" @click="showWin = true">{{ t('play.seeResult') }}</Button>
+    </div>
+
+    <div v-else data-shot="play-controls" class="mt-4 flex shrink-0 divide-x divide-line overflow-hidden rounded-xl bg-surface ring-1 ring-line">
+      <Button variant="ghost" class="flex-1 rounded-none text-fg" :disabled="solved || !history.length" @click="undo">
+        <Undo2 />
+        {{ t('play.undo') }}
+      </Button>
+      <Button variant="ghost" class="flex-1 rounded-none text-fg" :disabled="solved" @click="reset">
+        <RotateCcw />
+        {{ t('play.reset') }}
+      </Button>
+      <Button variant="ghost" class="flex-1 rounded-none text-fg" :disabled="solved" @click="hint">
+        <Lightbulb />
+        {{ t('play.hint') }}
+        <span v-if="hints" class="text-muted tabular-nums">{{ hints }}</span>
+      </Button>
+    </div>
+
+    <p class="mt-4 hidden shrink-0 text-center text-xs text-muted sm:block">
+      {{ t('play.shortcuts', { undo: isMac ? '⌘Z' : 'Ctrl+Z', hint: 'H' }) }}
+    </p>
+
+    <RulesDialog v-model:open="showRules" :game="entry" />
+    <WinDialog
+      v-model:open="showWin"
+      :game="entry"
+      :mode="mode"
+      :day-number="puzzleNumber(day)"
+      :difficulty="difficulty"
+      :seed="seed"
+      v-bind="winProps"
+      @next="newPuzzle()"
+    />
+  </div>
+</template>

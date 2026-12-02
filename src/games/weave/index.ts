@@ -1,0 +1,17 @@
+import { Spline } from 'lucide-vue-next'
+import { defineGame } from '@/core/types'
+import WeaveBoard from './WeaveBoard.vue'
+import { generateWeave, type WeavePuzzle } from './generator'
+import { lettersFound, nextHint, type WeaveState } from './rules'
+
+export const weave = defineGame<'weave', WeavePuzzle, WeaveState>({
+  id: 'weave',
+  icon: Spline,
+  accent: ['#fbbf24', '#fb7185'],
+  board: WeaveBoard,
+  generate: generateWeave,
+  initialState: () => ({ found: [], hinted: [] }),
+  isSolved: (p, s) => s.found.length === p.words.length,
+  progress: (p, s) => lettersFound(s) / p.letters.filter(Boolean).length,
+  hint: nextHint,
+})

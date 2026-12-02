@@ -1,0 +1,101 @@
+<script setup lang="ts">
+import { useIntervalFn, useNow } from '@vueuse/core'
+import { Clock } from 'lucide-vue-next'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import AppControls from '@/components/AppControls.vue'
+import GameCard from '@/components/GameCard.vue'
+import GridletMark from '@/components/GridletMark.vue'
+import StreakFlame from '@/components/StreakFlame.vue'
+import WeekStrip from '@/components/WeekStrip.vue'
+import { MAX_FREEZES, useProgress } from '@/core/progress'
+import { games } from '@/core/registry'
+import { msUntilTomorrow } from '@/lib/dates'
+import { formatTime } from '@/lib/utils'
+
+const { t, locale } = useI18n()
+const progress = useProgress()
+const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 1000) })
+
+const dateLabel = computed(() => new Intl.DateTimeFormat(locale.value, { weekday: 'long', month: 'long', day: 'numeric' }).format(now.value))
+/** Greeting per time of day, each until the hour it ends. */
+const greetings = [
+  [5, 'night'],
+  [8, 'early'],
+  [11, 'morning'],
+  [14, 'lunch'],
+  [18, 'afternoon'],
+  [22, 'evening'],
+  [24, 'late'],
+] as const
+const greeting = computed(() => {
+  const hour = now.value.getHours()
+  return t(`home.greeting.${greetings.find(([end]) => hour < end)![1]}`)
+})
+const solvedToday = computed(() => games.filter((g) => progress.dailyResult(g.id)).length)
+const countdown = computed(() => formatTime(msUntilTomorrow(now.value)))
+const dayLevel = (day: string) => (progress.activeDays.value.get(day) ?? 0) / games.length
+</script>
+
+<template>
+  <div class="relative min-h-dvh overflow-x-clip" style="--a: #5eead4; --b: #c084fc">
+    <div
+      class="pointer-events-none absolute -top-40 left-1/2 h-96 w-[60rem] -translate-x-1/2 rounded-full bg-linear-to-r from-(--a)/12 via-(--b)/12 to-flame/10 blur-3xl"
+    />
+
+    <div class="relative mx-auto max-w-5xl px-4 pt-[env(safe-area-inset-top)] pb-[max(4rem,env(safe-area-inset-bottom))] sm:px-6">
+      <header data-shot="home-header" class="flex items-center justify-between py-5">
+        <RouterLink
+          to="/"
+          class="flex items-center gap-2 rounded-lg font-display text-xl font-bold tracking-tight focus-visible:ring-2 focus-visible:ring-fg/60 focus-visible:outline-none"
+        >
+          <GridletMark class="size-7" />
+          {{ t('app.name') }}
+        </RouterLink>
+        <AppControls />
+      </header>
+
+      <section data-shot="home-hero" class="mt-8 grid gap-8 md:grid-cols-[1fr_24rem] md:items-end">
+        <div class="animate-rise">
+          <p class="text-muted capitalize">{{ dateLabel }}</p>
+          <h1 class="mt-1 font-display text-5xl font-bold tracking-tight sm:text-6xl">{{ greeting }}</h1>
+          <div class="mt-5 flex flex-wrap items-center gap-3">
+            <div class="flex gap-1.5">
+              <span
+                v-for="g in games"
+                :key="g.id"
+                class="h-2.5 w-10 rounded-full transition-all duration-700"
+                :style="{ background: progress.dailyResult(g.id) ? `linear-gradient(90deg, ${g.accent[0]}, ${g.accent[1]})` : 'var(--color-raised)' }"
+              />
+            </div>
+            <p class="text-lg text-muted">
+              {{ solvedToday === games.length ? t('home.allDone') : t('home.today', { done: solvedToday, total: games.length }) }}
+            </p>
+          </div>
+        </div>
+
+        <div class="animate-rise rounded-2xl bg-surface/90 p-5 ring-1 ring-line [animation-delay:120ms]">
+          <div class="flex items-center gap-4">
+            <StreakFlame :count="progress.overallStreak.value" class="size-12" />
+            <div>
+              <p class="font-display text-5xl leading-none font-bold tabular-nums">{{ progress.overallStreak.value }}</p>
+              <p class="mt-1 text-sm font-semibold whitespace-nowrap text-muted">{{ t('home.dayStreak', progress.overallStreak.value) }}</p>
+            </div>
+            <p class="ml-auto flex items-center gap-1.5 self-start rounded-lg bg-raised px-2.5 py-1 text-xs font-semibold text-muted tabular-nums">
+              <Clock class="size-3.5" />
+              {{ t('home.nextIn', { time: countdown }) }}
+            </p>
+          </div>
+          <p class="mt-5 mb-2 text-xs font-semibold text-muted">{{ t('home.week') }}</p>
+          <WeekStrip :today="progress.today" :level="dayLevel" />
+        </div>
+      </section>
+
+      <section data-shot="home-games" class="mt-12 grid gap-5 sm:grid-cols-2">
+        <GameCard v-for="(game, i) in games" :key="game.id" :game="game" :index="i" />
+      </section>
+
+      <p class="mt-12 max-w-2xl text-sm leading-relaxed text-muted">{{ t('home.streakRules', { max: MAX_FREEZES }) }}</p>
+    </div>
+  </div>
+</template>

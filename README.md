@@ -1,0 +1,54 @@
+# Gridlet
+
+Four small logic puzzles. A fresh set every morning, endless practice in between.
+
+**Play: [gridlet.coderscantina.com](https://gridlet.coderscantina.com)**
+
+![Gridlet on a phone: home, Fuse and Weave](docs/screenshots.png)
+
+Built for the phone first. Add it to your home screen and it opens full screen like an app. Progress lives in your browser: no account, no ads.
+
+## The games
+
+| | |
+| --- | --- |
+| **Trail** | Draw one line through every cell, passing the numbered dots in order. Walls on medium and hard. Every puzzle has exactly one solution. |
+| **Plots** | Split the grid into rectangles. Each holds one number, and that number is its area. Some clues fix the shape. Exactly one solution. |
+| **Weave** | Themed words snake through a letter grid, and every letter belongs to exactly one word. 38 themes, from *Breakfast* to *Hidden in each: OWL*. |
+| **Fuse** | A full board of numbers and ×2/×4 multipliers. Push a tile one step onto an equal neighbour to add them, or onto a multiplier to scale it, until one tile is left. One careless move can strand a number, and the board tells you the moment that happens. |
+
+Stuck? Hints show the next correct step. In Fuse a hint first steps back over moves that led nowhere.
+
+## How it works
+
+- **Daily puzzles** are seeded from `game:YYYY-MM-DD`, so everyone gets the same board on the same day. Difficulty ramps through the week: easy Monday, medium Tuesday to Thursday, hard Friday to Sunday.
+- **Practice** uses a random seed that lives in the URL, so sharing the link challenges a friend to the same puzzle.
+- **Streaks** grow with every solved daily. Seven days in a row earn a freeze (up to two) that covers a missed day.
+- **Generators** are deterministic and checked by tests: Trail and Plots by a solver that proves a unique solution, Fuse by building each board backwards from a single tile so a solution always exists.
+
+## Development
+
+Vue 3, TypeScript, Tailwind 4, reka-ui and vue-i18n (English and German). [Bun](https://bun.sh) runs everything.
+
+```sh
+bun install
+bun run dev         # http://localhost:5173
+bun run test        # generator and rules tests
+bun run typecheck
+bun run lint
+bun run build       # static site in dist/
+```
+
+### Adding a game
+
+1. Create `src/games/<id>/` with a generator, a board component and an `index.ts` that calls `defineGame` (see `src/core/types.ts`).
+2. Add it to `games` in `src/core/registry.ts`.
+3. Add `games.<id>` strings to `src/i18n/en.ts` and `de.ts`, and a drawing to `src/components/GameArt.vue`.
+
+The shell (`src/pages/PlayPage.vue`) owns the timer, undo, hints, saving, streaks and the win screen. A board only renders `puzzle` and `state`, and emits `update:state`, plus `checkpoint` before each gesture so undo has a point to return to.
+
+Look and feel rules live in [docs/design.md](docs/design.md).
+
+## Deployment
+
+Every push to `main` runs lint, tests and the build, then syncs `dist/` to a private S3 bucket behind CloudFront ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)). Hashed bundles are cached for a year; everything else revalidates on each visit. The bucket, distribution and the GitHub OIDC deploy role are defined in [infra/template.yaml](infra/template.yaml).

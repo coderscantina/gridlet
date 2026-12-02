@@ -1,0 +1,159 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #121316;
+  --color-surface: #1a1b1f;
+  --color-raised: #25272c;
+  --color-line: #2f3137;
+  --color-fg: #f3f0ea;
+  --color-muted: #a29e96;
+  --color-flame: #f5a03c;
+  --color-frost: #8ecae6;
+  --color-danger: #f28b82;
+  --color-success: #74cf93;
+
+  --animate-pop: pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-shake: shake 380ms ease;
+  --animate-ping-soft: ping-soft 1.6s ease-out infinite;
+  --animate-draw: draw 120ms ease-out forwards;
+  --animate-rise: rise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-wave: wave 900ms ease both;
+  --animate-flicker: flicker 1.6s ease-in-out infinite;
+  --animate-glow: glow 2.4s ease-in-out infinite;
+  --animate-ripple: ripple 520ms ease-out both;
+  --animate-burst: burst 620ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+
+  @keyframes pop {
+    0% {
+      transform: scale(0.6);
+      opacity: 0;
+    }
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+  @keyframes shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    20% {
+      transform: translateX(-7px);
+    }
+    40% {
+      transform: translateX(6px);
+    }
+    60% {
+      transform: translateX(-4px);
+    }
+    80% {
+      transform: translateX(2px);
+    }
+  }
+  @keyframes ping-soft {
+    0% {
+      transform: scale(1);
+      opacity: 0.7;
+    }
+    100% {
+      transform: scale(1.7);
+      opacity: 0;
+    }
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(14px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes wave {
+    0%,
+    100% {
+      transform: scale(1);
+      filter: brightness(1);
+    }
+    40% {
+      transform: scale(1.12);
+      filter: brightness(1.6);
+    }
+  }
+  @keyframes flicker {
+    0%,
+    100% {
+      transform: rotate(-3deg) scale(1);
+    }
+    50% {
+      transform: rotate(3deg) scale(1.08);
+    }
+  }
+  @keyframes ripple {
+    from {
+      transform: scale(0.35);
+      opacity: 0.55;
+    }
+    to {
+      transform: scale(1.35);
+      opacity: 0;
+    }
+  }
+  @keyframes burst {
+    from {
+      transform: translate(0, 0) scale(1);
+      opacity: 1;
+    }
+    to {
+      transform: translate(var(--dx), var(--dy)) scale(0.2);
+      opacity: 0;
+    }
+  }
+  @keyframes glow {
+    0%,
+    100% {
+      opacity: 0.45;
+    }
+    50% {
+      opacity: 0.9;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    /* A fast swipe must never turn into history navigation or pull-to-refresh mid-drag. */
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-ink font-sans text-[15px] text-fg antialiased;
+  }
+  svg [data-anim] {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}
