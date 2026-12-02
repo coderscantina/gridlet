@@ -25,6 +25,7 @@ import { useRun } from '@/core/run'
 import { loadSession, saveSession } from '@/core/session'
 import { useSettings } from '@/core/settings'
 import { useStopwatch } from '@/core/stopwatch'
+import { CLEAN_TRACK, mark } from '@/core/track'
 import { difficulties, type Difficulty, type GameDefinition, type Mode } from '@/core/types'
 import { puzzleNumber } from '@/lib/dates'
 import { randomSeed } from '@/lib/random'
@@ -62,6 +63,7 @@ const ink = shallowRef<Ink>(session?.ink ?? freshInk(strokes(state.value)))
 const drops = computed(() => earlier?.drops ?? dropsOf(ink.value))
 const spent = computed(() => inkSpent(hints.value, drops.value))
 const dry = computed(() => spent.value >= reserve)
+const track = ref(session?.track ?? CLEAN_TRACK)
 const history = shallowRef<unknown[]>([])
 const stopwatch = useStopwatch(earlier?.ms ?? session?.ms ?? 0)
 if (earlier) stopwatch.stop()
@@ -93,6 +95,7 @@ function persist() {
     hints: hints.value,
     undos: undos.value,
     ink: ink.value,
+    track: track.value,
   })
 }
 
@@ -129,6 +132,7 @@ function hint() {
   if (next === null) return
   checkpoint()
   hints.value++
+  track.value = mark(track.value, fraction.value, 'h')
   feedback.hint()
   ink.value = drawHint(ink.value, strokes(state.value), strokes(next))
   commit(next)
@@ -158,6 +162,7 @@ function win() {
     hints: hints.value,
     undos: undos.value,
     drops: drops.value,
+    track: track.value,
     ...(isDaily && late && { late }),
   }
   const [wasFull, earned, { level }] = [journey.isFull(day), earnedFeats(), journey.mastery(entry.id)]
@@ -186,6 +191,8 @@ function newPuzzle(level: Difficulty = difficulty) {
 
 const trainLevel = computed({ get: () => difficulty, set: (level: Difficulty) => newPuzzle(level) })
 
+watch(drops, () => (track.value = mark(track.value, fraction.value, 'd')), { flush: 'sync' })
+
 watch(showRules, (open) => {
   if (!open && !settings.value.seenRules.includes(game.id)) settings.value.seenRules = [...settings.value.seenRules, game.id]
 })
@@ -212,6 +219,7 @@ const winProps = computed(() => ({
   hints: hints.value,
   drops: drops.value,
   dry: dry.value,
+  track: earlier ? earlier.track : track.value,
   streak: outcome.value?.streak ?? progress.streak(game.id).count,
   personalBest: outcome.value?.personalBest ?? false,
   earnedFreeze: outcome.value?.earnedFreeze ?? false,

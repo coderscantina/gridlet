@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { LightBulbIcon, PaintBrushIcon, SparklesIcon } from '@heroicons/vue/16/solid'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useOutbox } from '@/core/outbox'
-import { useLeaderboard } from '@/core/queries'
+import { useFriends, useLeaderboard } from '@/core/queries'
 import type { GameId } from '@/core/registry'
 import { formatTime } from '@/lib/utils'
 
@@ -16,7 +17,19 @@ const waiting = computed(() => outbox.isWaiting(props.game, props.day))
 /** Asks only once the player's own result has arrived, so they never see a board without themselves. */
 const { data, isError, refetch } = useLeaderboard(props.game, props.day, () => !waiting.value)
 
+/** Friends first, for players who have some. */
+const { data: friends } = useFriends(() => props.day)
+const hasFriends = computed(() => (friends.value?.length ?? 0) > 1)
+const picked = ref<'friends' | 'all'>('friends')
+const scope = computed(() => (hasFriends.value ? picked.value : 'all'))
+const among = computed(() =>
+  (friends.value ?? [])
+    .flatMap(({ name, you, results }) => (results[props.game] ? [{ ...results[props.game]!, name, you }] : []))
+    .sort((a, b) => a.rank - b.rank),
+)
+
 const rows = computed(() => {
+  if (scope.value === 'friends') return among.value
   if (!data.value) return []
   const { top, you } = data.value
   return you && !top.some((e) => e.you) ? [...top, you] : top
@@ -33,10 +46,15 @@ async function retry() {
   <section class="rounded-2xl bg-ink/60 p-4 text-left ring-1 ring-line">
     <div class="flex items-baseline justify-between gap-3">
       <h3 class="font-display text-lg font-bold">{{ t('leaderboard.title') }}</h3>
-      <p v-if="data?.you" class="text-sm font-semibold text-muted tabular-nums">
+      <p v-if="scope === 'all' && data?.you" class="text-sm font-semibold text-muted tabular-nums">
         {{ t('leaderboard.rank', { rank: data.you.rank, players: data.players }) }}
       </p>
     </div>
+
+    <ToggleGroup v-if="hasFriends" v-model="picked" class="mt-3 mb-1">
+      <ToggleGroupItem value="friends">{{ t('friends.title') }}</ToggleGroupItem>
+      <ToggleGroupItem value="all">{{ t('leaderboard.everyone') }}</ToggleGroupItem>
+    </ToggleGroup>
 
     <div v-if="failed" class="mt-2 flex items-center justify-between gap-3">
       <p class="text-sm text-muted">{{ waiting ? t('leaderboard.waiting') : t('leaderboard.failed') }}</p>

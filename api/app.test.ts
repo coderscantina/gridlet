@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { CreateTableCommand, DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Leaderboard, Progress, ResultInput, Saved } from '@/core/contract'
+import type { FriendDay, Invite, Leaderboard, Progress, ResultInput, Saved } from '@/core/contract'
 import { dailyDifficulty, dailySeed } from '@/core/daily'
 import { generateTrail } from '@/games/trail/generator'
 import { createApp } from './app'
@@ -168,6 +168,37 @@ describe.each(stores)('API on the $name store', ({ open }) => {
     expect((await board(ada)).players).toBe(0)
     const { results } = (await (await call('GET', 'me/progress/2026-12-01', ada)).json()) as Progress
     expect(results).toMatchObject([{ day, late: true }])
+  })
+
+  it('makes friends with an invite link, and parts them again', async () => {
+    const [ada, bob, cleo] = [await signUp('Ada'), await signUp('Bob'), await signUp('Cleo')]
+    const friends = async (cookie: string) => (await (await call('GET', `friends/days/${day}`, cookie)).json()) as FriendDay[]
+    const { from, token } = (await (await call('POST', 'friends/invites', ada)).json()) as Invite
+    const link = `friends/invites/${from}/${token}`
+    expect(await (await call('GET', link)).json()).toBe('Ada')
+    expect((await call('POST', link, ada)).status).toBe(400)
+    expect((await call('POST', `friends/invites/${from}/guess`, bob)).status).toBe(404)
+    for (const cookie of [bob, cleo, cleo]) expect((await call('POST', link, cookie)).status).toBe(204)
+
+    await submit(ada, { ms: 90_000 })
+    await submit(bob, { ms: 20_000, hints: 1 })
+    await submit(cleo, { late: true })
+    expect((await friends(ada)).map((f) => [f.name, f.crowns, f.results.trail?.rank, f.you])).toEqual([
+      ['Ada', 1, 1, true],
+      ['Bob', 0, 2, false],
+      ['Cleo', 0, undefined, false],
+    ])
+    // Bob and Cleo don't know each other, and nobody gets a crown without a rival.
+    expect((await friends(cleo)).map((f) => [f.name, f.crowns])).toEqual([
+      ['Ada', 0],
+      ['Cleo', 0],
+    ])
+
+    expect((await call('DELETE', 'friends/bob', ada)).status).toBe(204)
+    expect(await friends(bob)).toHaveLength(1)
+    expect((await call('DELETE', 'me', ada)).status).toBe(204)
+    expect(await friends(cleo)).toHaveLength(1)
+    expect((await call('GET', link)).status).toBe(404)
   })
 
   it('hands out each challenge once and only while it is fresh', async () => {

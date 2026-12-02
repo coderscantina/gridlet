@@ -13,6 +13,8 @@ export interface DailyResult {
   /** Ink spent on corrections. Missing on results from before there was ink. */
   drops?: number
   finishedAt: number
+  /** How the run went, see `track.ts`. Missing on results from before it was kept. */
+  track?: string
   /** Solved from the calendar, after its day was over. Fills the day, but doesn't count for streaks. */
   late?: true
 }

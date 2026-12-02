@@ -7,6 +7,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppControls from '@/components/AppControls.vue'
 import FreezeMarks from '@/components/FreezeMarks.vue'
+import FriendsPanel from '@/components/FriendsPanel.vue'
 import GameCard from '@/components/GameCard.vue'
 import GameRow from '@/components/GameRow.vue'
 import GridletMark from '@/components/GridletMark.vue'
@@ -158,6 +159,8 @@ const countdown = computed(() => formatTime(msUntilTomorrow(now.value)))
           <GameRow v-for="game in others" :key="game.id" :game="game" />
         </div>
       </section>
+
+      <FriendsPanel :day="progress.today" class="mt-10 max-w-2xl" />
 
       <p class="mt-12 max-w-2xl text-sm leading-relaxed text-muted">{{ t('home.streakRules', { max: MAX_FREEZES }) }}</p>
 

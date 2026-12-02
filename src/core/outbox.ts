@@ -37,6 +37,7 @@ export const useOutbox = createGlobalState(() => {
         }
         waiting.value = waiting.value.filter((s) => s.playerId !== playerId || s.game !== game || s.day !== day)
         void queryClient.invalidateQueries({ queryKey: leaderboardKey(game, day) })
+        void queryClient.invalidateQueries({ queryKey: ['friends'] })
       }
     } finally {
       sending = false

@@ -7,6 +7,7 @@ export interface DailySession<S> {
   hints: number
   undos: number
   ink?: Ink
+  track?: string
   savedAt?: number
 }
 

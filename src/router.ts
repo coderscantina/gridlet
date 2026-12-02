@@ -49,6 +49,7 @@ export const router = createRouter({
       props: (to) => ({ day: to.params.day || useProgress().today }),
       beforeEnter: (to) => !to.params.day || isPastDay(to.params.day) || { name: 'day' },
     },
+    { path: '/friend/:from/:token', name: 'friend', component: () => import('./pages/FriendPage.vue'), props: true },
     { path: '/progress', name: 'progress', component: () => import('./pages/ProgressPage.vue') },
     { path: '/:pathMatch(.*)*', redirect: { name: 'home' } },
   ],

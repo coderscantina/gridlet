@@ -1,4 +1,4 @@
-import type { Player, Saved } from '@/core/contract'
+import type { Invite, Player, Saved } from '@/core/contract'
 import { inkSpent } from '@/core/ink'
 import type { GameId } from '@/core/registry'
 
@@ -27,6 +27,7 @@ export interface Result {
   late?: true
   /** Late, or arrived after the day's leaderboard had closed. Counts for the player, but isn't ranked. */
   unranked?: true
+  track?: string
 }
 
 export interface Store {
@@ -54,6 +55,16 @@ export interface Store {
   getResult(playerId: string, game: GameId, day: string): Promise<Result | null>
   /** All of a player's results from this day on, ranked or not. */
   getResults(playerId: string, from: string): Promise<Result[]>
+  /** Results of several players on one day, in any order. */
+  getDayResults(playerIds: string[], day: string): Promise<Result[]>
+
+  putInvite(invite: Invite, expiresAt: number): Promise<void>
+  hasInvite(invite: Invite, now: number): Promise<boolean>
+  /** Friendship always goes both ways. */
+  addFriends(a: string, b: string): Promise<void>
+  removeFriends(a: string, b: string): Promise<void>
+  getFriends(playerId: string): Promise<string[]>
+
   putSaved(playerId: string, saved: Saved): Promise<void>
   getSaved(playerId: string): Promise<Saved | null>
   /** The best `limit` results, best first. */

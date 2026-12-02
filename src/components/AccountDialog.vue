@@ -7,10 +7,11 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { ApiError } from '@/core/api'
+import { api, ApiError } from '@/core/api'
 import { cleanName, NAME_MAX, NAME_MIN } from '@/core/contract'
 import { usePlayer } from '@/core/player'
-import { queryClient } from '@/core/queries'
+import { queryClient, useFriends } from '@/core/queries'
+import { useProgress } from '@/core/progress'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -22,6 +23,13 @@ const name = ref('')
 const confirmDelete = ref(false)
 const notice = ref('')
 const validName = computed(() => cleanName(name.value))
+
+const { data: friends } = useFriends(useProgress().today)
+const others = computed(() => friends.value?.filter((friend) => !friend.you) ?? [])
+const unfriend = useMutation({
+  mutationFn: (id: string) => account.asPlayer(() => api.removeFriend(id)),
+  onSuccess: () => queryClient.invalidateQueries({ queryKey: ['friends'] }),
+})
 
 const actions = {
   join: () => account.join(validName.value!),
@@ -116,6 +124,24 @@ watch(dialogOpen, (open) => {
             <Button type="submit" :disabled="!validName || validName === player.name || isPending">{{ t('account.save') }}</Button>
           </div>
         </form>
+
+        <section v-if="others.length" class="mt-5">
+          <h3 class="text-sm font-semibold">{{ t('friends.title') }}</h3>
+          <ul class="mt-1.5 max-h-44 overflow-y-auto rounded-xl ring-1 ring-line">
+            <li v-for="friend in others" :key="friend.id" class="flex items-center gap-2 border-line py-1 pr-1 pl-4 not-first:border-t">
+              <span class="min-w-0 flex-1 truncate"><bdi>{{ friend.name }}</bdi></span>
+              <Button
+                variant="ghost"
+                size="sm"
+                :disabled="unfriend.isPending.value"
+                :aria-label="t('friends.removeName', { name: friend.name })"
+                @click="unfriend.mutate(friend.id)"
+              >
+                {{ t('friends.remove') }}
+              </Button>
+            </li>
+          </ul>
+        </section>
 
         <div class="mt-5 grid gap-2">
           <Button class="justify-start" :disabled="isPending" @click="mutate('addPasskey')">

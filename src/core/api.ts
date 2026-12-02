@@ -4,7 +4,7 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
 } from '@simplewebauthn/browser'
-import type { Leaderboard, Player, Progress, ResultInput, Saved } from './contract'
+import type { FriendDay, Invite, Leaderboard, Player, Progress, ResultInput, Saved } from './contract'
 import type { GameId } from './registry'
 
 export class ApiError extends Error {
@@ -47,6 +47,11 @@ export const api = {
   addPasskey: (passkey: RegistrationResponseJSON) => request('POST', 'me/passkeys', passkey),
   progress: (from: string) => request<Progress>('GET', `me/progress/${from}`),
   save: (saved: Saved) => request('PUT', 'me/progress', saved),
+  invite: () => request<Invite>('POST', 'friends/invites'),
+  invitedBy: ({ from, token }: Invite) => request<string>('GET', `friends/invites/${from}/${token}`),
+  acceptInvite: ({ from, token }: Invite) => request('POST', `friends/invites/${from}/${token}`),
+  removeFriend: (id: string) => request('DELETE', `friends/${id}`),
+  friends: (day: string) => request<FriendDay[]>('GET', `friends/days/${day}`),
   submit: (game: GameId, day: string, result: ResultInput) => request('PUT', `results/${game}/${day}`, result),
   leaderboard: (game: GameId, day: string) => request<Leaderboard>('GET', `leaderboards/${game}/${day}`),
 }

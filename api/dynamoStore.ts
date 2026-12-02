@@ -16,6 +16,8 @@ import type { Player, Saved } from '@/core/contract'
 import { gameIds } from '@/core/verify'
 import { rankKey, type Challenge, type Passkey, type Result, type Store } from './store'
 
+const FRIEND = 'friend#'
+
 /**
  * One table. Everything about a player shares the partition `player#<id>`, so deleting the
  * partition deletes the player. The `board` index sorts results per game and day by rank.
@@ -40,6 +42,34 @@ export function dynamoStore(client: DynamoDBClient, table: string): Store {
     return rows
   }
 
+  async function getAll(keys: { pk: string; sk: string }[]) {
+    const rows: Record<string, unknown>[] = []
+    for (let i = 0; i < keys.length; i += 100) {
+      let pending = keys.slice(i, i + 100)
+      while (pending.length) {
+        const { Responses, UnprocessedKeys } = await db.send(new BatchGetCommand({ RequestItems: { [table]: { Keys: pending } } }))
+        rows.push(...(Responses?.[table] ?? []))
+        pending = (UnprocessedKeys?.[table]?.Keys ?? []) as typeof pending
+      }
+    }
+    return rows
+  }
+
+  async function deleteAll(keys: { pk: string; sk: string }[]) {
+    for (let i = 0; i < keys.length; i += 25) {
+      let pending = keys.slice(i, i + 25).map((Key) => ({ DeleteRequest: { Key } }))
+      while (pending.length) {
+        const { UnprocessedItems } = await db.send(new BatchWriteCommand({ RequestItems: { [table]: pending } }))
+        pending = (UnprocessedItems?.[table] ?? []) as typeof pending
+      }
+    }
+  }
+
+  const friendship = (a: string, b: string) => [
+    { pk: player(a), sk: `${FRIEND}${b}` },
+    { pk: player(b), sk: `${FRIEND}${a}` },
+  ]
+
   return {
     async putChallenge(id, challenge, expiresAt) {
       await db.send(new PutCommand({ TableName: table, Item: { ...challengeKey(id), challenge, expiresAt: seconds(expiresAt) } }))
@@ -63,8 +93,7 @@ export function dynamoStore(client: DynamoDBClient, table: string): Store {
     async getPlayers(ids) {
       if (!ids.length) return []
       const Keys = ids.map((id) => ({ pk: player(id), sk: 'profile' }))
-      const { Responses } = await db.send(new BatchGetCommand({ RequestItems: { [table]: { Keys } } }))
-      return (Responses?.[table] ?? []).map(({ id, name }) => ({ id, name }) as Player)
+      return (await getAll(Keys)).map(({ id, name }) => ({ id, name }) as Player)
     },
     async renamePlayer({ id, name }) {
       await db.send(
@@ -86,13 +115,10 @@ export function dynamoStore(client: DynamoDBClient, table: string): Store {
         ProjectionExpression: 'pk, sk',
         ConsistentRead: true,
       })
-      for (let i = 0; i < rows.length; i += 25) {
-        let pending = rows.slice(i, i + 25).map((Key) => ({ DeleteRequest: { Key } }))
-        while (pending.length) {
-          const { UnprocessedItems } = await db.send(new BatchWriteCommand({ RequestItems: { [table]: pending } }))
-          pending = (UnprocessedItems?.[table] ?? []) as typeof pending
-        }
-      }
+      const keys = rows as { pk: string; sk: string }[]
+      // The other half of a friendship is in the friend's partition.
+      const friends = keys.flatMap(({ sk }) => (sk.startsWith(FRIEND) ? friendship(id, sk.slice(FRIEND.length))[1]! : []))
+      await deleteAll([...friends, ...keys])
     },
     async getPasskeys(playerId) {
       const rows = await queryAll({
@@ -151,6 +177,32 @@ export function dynamoStore(client: DynamoDBClient, table: string): Store {
         }),
       )
       return (await Promise.all(games)).flat() as unknown as Result[]
+    },
+    async getDayResults(playerIds, day) {
+      const keys = playerIds.flatMap((id) => gameIds.map((game) => ({ pk: player(id), sk: `result#${game}#${day}` })))
+      return (await getAll(keys)) as unknown as Result[]
+    },
+    async putInvite({ from, token }, expiresAt) {
+      await db.send(new PutCommand({ TableName: table, Item: { pk: player(from), sk: `invite#${token}`, expiresAt: seconds(expiresAt) } }))
+    },
+    async hasInvite({ from, token }, now) {
+      const { Item } = await db.send(new GetCommand({ TableName: table, Key: { pk: player(from), sk: `invite#${token}` } }))
+      return Boolean(Item && Item.expiresAt > seconds(now))
+    },
+    async addFriends(a, b) {
+      await db.send(new TransactWriteCommand({ TransactItems: friendship(a, b).map((Item) => ({ Put: { TableName: table, Item } })) }))
+    },
+    async removeFriends(a, b) {
+      await deleteAll(friendship(a, b))
+    },
+    async getFriends(playerId) {
+      const rows = await queryAll({
+        TableName: table,
+        KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
+        ExpressionAttributeValues: { ':pk': player(playerId), ':prefix': FRIEND },
+        ConsistentRead: true,
+      })
+      return rows.map((row) => (row.sk as string).slice(FRIEND.length))
     },
     async putSaved(playerId, saved) {
       await db.send(new PutCommand({ TableName: table, Item: { pk: player(playerId), sk: 'saved', saved } }))

@@ -1,4 +1,4 @@
-import type { Player, Saved } from '@/core/contract'
+import type { Invite, Player, Saved } from '@/core/contract'
 import { rankKey, type Challenge, type Passkey, type Result, type Store } from './store'
 
 const byRank = (a: Result, b: Result) => (rankKey(a) < rankKey(b) ? -1 : 1)
@@ -7,7 +7,10 @@ const byRank = (a: Result, b: Result) => (rankKey(a) < rankKey(b) ? -1 : 1)
 export function memoryStore(): Store {
   const challenges = new Map<string, { challenge: Challenge; expiresAt: number }>()
   const players = new Map<string, { player: Player; passkeys: Map<string, Passkey>; sessions: Map<string, number>; saved?: Saved }>()
+  const invites = new Map<string, number>()
+  const friends = new Set<string>()
   let results: Result[] = []
+  const inviteKey = ({ from, token }: Invite) => `${from} ${token}`
   const board = (game: string, day: string) => results.filter((r) => !r.unranked && r.game === game && r.day === day).sort(byRank)
 
   return {
@@ -32,6 +35,8 @@ export function memoryStore(): Store {
     async deletePlayer(id) {
       players.delete(id)
       results = results.filter((r) => r.playerId !== id)
+      for (const pair of friends) if (pair.split(' ').includes(id)) friends.delete(pair)
+      for (const key of invites.keys()) if (key.startsWith(`${id} `)) invites.delete(key)
     },
     async getPasskeys(playerId) {
       return [...(players.get(playerId)?.passkeys.values() ?? [])]
@@ -56,6 +61,25 @@ export function memoryStore(): Store {
     },
     async getResults(playerId, from) {
       return results.filter((r) => r.playerId === playerId && r.day >= from)
+    },
+    async getDayResults(playerIds, day) {
+      return results.filter((r) => r.day === day && playerIds.includes(r.playerId))
+    },
+    async putInvite(invite, expiresAt) {
+      invites.set(inviteKey(invite), expiresAt)
+    },
+    async hasInvite(invite, now) {
+      return (invites.get(inviteKey(invite)) ?? 0) > now
+    },
+    async addFriends(a, b) {
+      friends.add(`${a} ${b}`).add(`${b} ${a}`)
+    },
+    async removeFriends(a, b) {
+      friends.delete(`${a} ${b}`)
+      friends.delete(`${b} ${a}`)
+    },
+    async getFriends(playerId) {
+      return [...friends].flatMap((pair) => (pair.startsWith(`${playerId} `) ? pair.slice(playerId.length + 1) : []))
     },
     async putSaved(playerId, saved) {
       const entry = players.get(playerId)

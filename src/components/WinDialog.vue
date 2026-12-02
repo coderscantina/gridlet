@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useClipboard, useTransition } from '@vueuse/core'
+import { useTransition } from '@vueuse/core'
 import { LightBulbIcon, PaintBrushIcon, PencilIcon, StarIcon, TrophyIcon } from '@heroicons/vue/16/solid'
-import { ArrowRightIcon, CheckIcon, ShareIcon } from '@heroicons/vue/20/solid'
+import { ArrowRightIcon } from '@heroicons/vue/20/solid'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
@@ -10,12 +10,14 @@ import { burst } from '@/core/particles'
 import { useProgress } from '@/core/progress'
 import type { Game } from '@/core/registry'
 import { useRun } from '@/core/run'
+import { useShare } from '@/core/share'
 import type { Difficulty, Mode } from '@/core/types'
 import { puzzleNumber } from '@/lib/dates'
 import { prefersCalm } from '@/lib/motion'
 import { formatTime } from '@/lib/utils'
 import { FlawlessEmblem, nextPraise } from './emblems'
 import LeaderboardPanel from './LeaderboardPanel.vue'
+import ShareButtons from './ShareButtons.vue'
 import SnowflakeMark from './SnowflakeMark.vue'
 import StreakFlame from './StreakFlame.vue'
 import WeekStrip from './WeekStrip.vue'
@@ -34,6 +36,7 @@ const props = defineProps<{
   hints: number
   /** Ink spent on corrections. */
   drops: number
+  track?: string
   dry: boolean
   streak: number
   personalBest: boolean
@@ -45,7 +48,6 @@ const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
 const progress = useProgress()
 const run = useRun()
-const { copy, copied } = useClipboard({ legacy: true })
 
 const praise = nextPraise()
 const flawless = computed(() => !props.hints && !props.drops)
@@ -95,34 +97,18 @@ const dayParam = computed(() => (props.late ? props.day : undefined))
 
 /** What kept the run from being flawless. */
 const flaws = computed(() => [
-  ...(props.hints ? [{ icon: LightBulbIcon, emoji: '💡', label: t('play.hints', props.hints) }] : []),
-  ...(props.dry
-    ? [{ icon: PencilIcon, emoji: '✏️', label: t('ink.chalk') }]
-    : props.drops
-      ? [{ icon: PaintBrushIcon, emoji: '💧', label: t('ink.corrected') }]
-      : []),
+  ...(props.hints ? [{ icon: LightBulbIcon, label: t('play.hints', props.hints) }] : []),
+  ...(props.dry ? [{ icon: PencilIcon, label: t('ink.chalk') }] : props.drops ? [{ icon: PaintBrushIcon, label: t('ink.corrected') }] : []),
 ])
 
-async function share() {
-  const quality = flawless.value ? [`✨ ${t('win.flawless')}`] : flaws.value.map(({ emoji, label }) => `${emoji} ${label}`)
-  const result = [`⏱ ${formatTime(props.ms)}`, ...quality].join(' · ')
-  const name = t(`games.${props.game.id}.name`)
-  const lines =
-    props.mode === 'daily'
-      ? [`${t('app.name')} · ${name} #${puzzleNumber(props.day)}`, result, `🔥 ${t('win.shareStreak', { n: props.streak })}`]
-      : [
-          `${t('app.name')} · ${name} ${t('win.shareTraining')} (${t(`difficulty.${props.difficulty}`)})`,
-          result,
-          t('win.challenge'),
-          `${location.origin}/play/${props.game.id}/train?seed=${props.seed}&level=${props.difficulty}`,
-        ]
-  const text = lines.join('\n')
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    await navigator.share({ text }).catch(() => undefined)
-  } else {
-    await copy(text)
-  }
-}
+const { gameShare } = useShare()
+const result = computed(() =>
+  gameShare(
+    props.game,
+    { ms: props.ms, hints: props.hints, drops: props.drops, track: props.track },
+    { mode: props.mode, day: props.day, seed: props.seed, difficulty: props.difficulty },
+  ),
+)
 </script>
 
 <template>
@@ -190,11 +176,7 @@ async function share() {
 
         <LeaderboardPanel v-if="mode === 'daily' && !late" class="mt-3 animate-rise [animation-delay:380ms]" :game="game.id" :day="day" />
 
-        <Button variant="secondary" class="mt-5 w-full" @click="share">
-          <CheckIcon v-if="copied" />
-          <ShareIcon v-else />
-          {{ copied ? t('win.copied') : t('win.share') }}
-        </Button>
+        <ShareButtons class="mt-5" :result="result" />
 
         <Button v-if="mode === 'daily'" as-child variant="ghost" class="mt-2 w-full">
           <RouterLink :to="{ name: 'play', params: { gameId: game.id, mode: 'train' } }">{{ t('win.keepTraining') }}</RouterLink>

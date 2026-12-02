@@ -5,9 +5,11 @@ import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DaySeal from '@/components/DaySeal.vue'
+import FriendsPanel from '@/components/FriendsPanel.vue'
 import GameArt from '@/components/GameArt.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import RunSegments from '@/components/RunSegments.vue'
+import ShareButtons from '@/components/ShareButtons.vue'
 import SolvedStatus from '@/components/SolvedStatus.vue'
 import { Button } from '@/components/ui/button'
 import { feedback, FINALE_MS } from '@/core/feedback'
@@ -17,6 +19,7 @@ import { useProgress } from '@/core/progress'
 import { games, type GameId } from '@/core/registry'
 import { useRotation } from '@/core/rotation'
 import { useRun } from '@/core/run'
+import { useShare } from '@/core/share'
 import { addDays, LAUNCH_DAY, puzzleNumber } from '@/lib/dates'
 import { formatTime } from '@/lib/utils'
 
@@ -25,6 +28,7 @@ const { t, locale } = useI18n()
 const progress = useProgress()
 const rotation = useRotation()
 const run = useRun()
+const { dayShare } = useShare()
 
 const isToday = props.day === progress.today
 const seal = useTemplateRef('seal')
@@ -120,6 +124,8 @@ onMounted(() => {
         </RouterLink>
       </Button>
 
+      <ShareButtons v-if="solved.length" :result="dayShare(day)" class="mt-3" />
+
       <ul class="mt-6 grid gap-2">
         <li v-for="game in rows" :key="game.id" :style="{ '--a': game.accent[0], '--b': game.accent[1] }">
           <RouterLink
@@ -133,6 +139,7 @@ onMounted(() => {
           </RouterLink>
         </li>
       </ul>
+      <FriendsPanel :day="day" class="mt-6" />
       <p v-if="!isToday" class="mt-4 text-sm leading-relaxed text-muted">{{ t('day.late') }}</p>
     </div>
   </div>

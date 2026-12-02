@@ -20,6 +20,8 @@ export interface ResultInput {
   drops?: number
   /** Solved from the calendar, after its day was over. */
   late?: true
+  /** How the run went, see `track.ts`. */
+  track?: string
   state: unknown
 }
 
@@ -73,4 +75,18 @@ export function cleanName(input: unknown): string | null {
   const name = input.normalize('NFC').replace(/\s+/gu, ' ').trim()
   const length = [...name].length
   return length >= NAME_MIN && length <= NAME_MAX && !/\p{C}/u.test(name) ? name : null
+}
+
+/** Both parts of an invite link. */
+export interface Invite {
+  from: string
+  token: string
+}
+
+/** A player's day as their friends see it. */
+export interface FriendDay extends Player {
+  you: boolean
+  /** Games in which they beat everyone else who played. */
+  crowns: number
+  results: Partial<Record<GameId, { ms: number; hints: number; corrected: boolean; rank: number }>>
 }

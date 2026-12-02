@@ -53,6 +53,14 @@ Settled 2026-12-02.
 - Emblems are the drawings of the results. On show together they rest, and those not earned yet are grey.
 - A past daily fills its day and counts for mastery and emblems, never for streaks or leaderboards.
 
+## Friends and sharing
+
+Settled 2026-12-02.
+
+- Friends: one panel on Home and on the day page, a row per friend with one tile per game, coloured when solved. The best in a game wears a crown, and only when there was someone to beat. The number is the crowns, the rows are sorted by it. In a result, the leaderboard opens on friends for players who have some.
+- A shared text is the game and day, ten emoji for the run, time, streak and a link to that very puzzle. The ten steps run from the empty to the full board: the game's colour for clean, a drop for a correction, a bulb for a hint. They show nothing of the puzzle.
+- A shared picture is square: the game's gradient fading into ink, the mark with the title, the ten steps as tiles (a day shows its seal), and the time in the gradient. Phones share it with the text. Elsewhere the text is copied and the picture has a button of its own.
+
 ## Play
 
 - Top bar: back, name with mode and difficulty below, the timer as plain tabular text, help. Progress is a 4px line in the game's colour. Scored 8.

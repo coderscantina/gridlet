@@ -7,10 +7,19 @@ import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server'
-import { cleanName, type Leaderboard, type LeaderboardEntry, type Player, type Progress } from '@/core/contract'
+import {
+  cleanName,
+  type FriendDay,
+  type Invite,
+  type Leaderboard,
+  type LeaderboardEntry,
+  type Player,
+  type Progress,
+} from '@/core/contract'
 import { dailyDifficulty } from '@/core/daily'
 import { inkReserve } from '@/core/ink'
 import { readSaved } from '@/core/saved'
+import { isTrack } from '@/core/track'
 import { isGameId, verifyDaily } from '@/core/verify'
 import type { GameId } from '@/core/registry'
 import { isDayKey, LAUNCH_DAY } from '@/lib/dates'
@@ -26,6 +35,10 @@ const TOP = 10
 const MIN_SOLVE_MS = 3_000
 /** How long after a day is over everywhere a result still counts, for players who were offline. */
 const GRACE_MS = 48 * HOUR
+
+/** An invite works for everyone who gets the link, so it can go to a group chat. */
+const INVITE_MS = 7 * 24 * HOUR
+const MAX_FRIENDS = 30
 
 class HttpError extends Error {
   constructor(
@@ -49,6 +62,7 @@ interface Context {
 }
 
 const hash = (token: string) => createHash('sha256').update(token).digest('base64url')
+const INVITE_PATH = /^\/api\/friends\/invites\/([\w-]+)\/([\w-]+)$/
 const randomId = () => randomBytes(16).toString('base64url')
 const json = (body: unknown, headers?: HeadersInit) => Response.json(body, { headers })
 const done = (headers?: HeadersInit) => new Response(null, { status: 204, headers })
@@ -262,7 +276,7 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
         const { player } = await requireSession(req)
         const [results, saved] = await Promise.all([store.getResults(player.id, from), store.getSaved(player.id)])
         return json({
-          results: results.map(({ game, day, ms, hints, undos, drops, late, submittedAt }) => ({
+          results: results.map(({ game, day, ms, hints, undos, drops, late, track, submittedAt }) => ({
             game,
             day,
             ms,
@@ -271,6 +285,7 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
             // Nobody counted ink yet, so 0 would claim a flawless run.
             ...(countsInk(day) && { drops }),
             ...(late && { late }),
+            track,
             submittedAt,
           })),
           saved,
@@ -294,19 +309,62 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
       async ({ req, params: [game = '', day = ''] }) => {
         const { player } = await requireSession(req)
         if (!isGameId(game)) throw new HttpError(404, 'not-found')
-        const { ms, hints, undos, drops, late, state } = await readBody(req)
+        const { ms, hints, undos, drops, late, track, state } = await readBody(req)
         if (!isCount(ms, 999_999_999) || ms < MIN_SOLVE_MS || !isCount(hints, 9_999) || !isCount(undos, 1e6))
           throw new HttpError(400, 'bad-request')
         if (drops !== undefined && !isCount(drops, 1e6)) throw new HttpError(400, 'bad-request')
+        if (track !== undefined && !isTrack(track)) throw new HttpError(400, 'bad-request')
         if (!hasStarted(day, now())) throw new HttpError(422, 'day-closed')
         if (!verifyDaily(game, day, state)) throw new HttpError(422, 'not-solved')
         const reserve = countsInk(day) ? inkReserve[dailyDifficulty(day)] : 0
         // An app from before there was ink doesn't count corrections. It loses half the reserve.
         const spent = Math.min(drops ?? Math.round(reserve / 2), reserve)
-        const result = { playerId: player.id, game, day, ms, hints, undos, drops: spent, submittedAt: now() }
+        const result = { playerId: player.id, game, day, ms, hints, undos, drops: spent, track, submittedAt: now() }
         if (late === true) await store.addResult({ ...result, late, unranked: true })
         else await store.addResult(isOpen(day, now()) ? result : { ...result, unranked: true })
         return done()
+      },
+    ],
+    [
+      'POST',
+      /^\/api\/friends\/invites$/,
+      async ({ req }) => {
+        const { player } = await requireSession(req)
+        const invite: Invite = { from: player.id, token: randomBytes(9).toString('base64url') }
+        await store.putInvite(invite, now() + INVITE_MS)
+        return json(invite)
+      },
+    ],
+    ['GET', INVITE_PATH, async ({ params: [from = '', token = ''] }) => json((await invited({ from, token })).name)],
+    [
+      'POST',
+      INVITE_PATH,
+      async ({ req, params: [from = '', token = ''] }) => {
+        const { player } = await requireSession(req)
+        await invited({ from, token })
+        if (from === player.id) throw new HttpError(400, 'own-invite')
+        const [mine, theirs] = await Promise.all([store.getFriends(player.id), store.getFriends(from)])
+        if (mine.includes(from)) return done()
+        if (Math.max(mine.length, theirs.length) >= MAX_FRIENDS) throw new HttpError(409, 'too-many-friends')
+        await store.addFriends(player.id, from)
+        return done()
+      },
+    ],
+    [
+      'DELETE',
+      /^\/api\/friends\/([\w-]+)$/,
+      async ({ req, params: [id = ''] }) => {
+        const { player } = await requireSession(req)
+        await store.removeFriends(player.id, id)
+        return done()
+      },
+    ],
+    [
+      'GET',
+      /^\/api\/friends\/days\/(\d{4}-\d{2}-\d{2})$/,
+      async ({ req, params: [day = ''] }) => {
+        const { player } = await requireSession(req)
+        return json(await friendsOn(day, player.id))
       },
     ],
     [
@@ -318,6 +376,34 @@ export function createApp({ store, origin, now = Date.now }: { store: Store; ori
       },
     ],
   ]
+
+  /** The player behind an invite link. */
+  async function invited(invite: Invite): Promise<Player> {
+    const [player] = (await store.hasInvite(invite, now())) ? await store.getPlayers([invite.from]) : []
+    if (!player) throw new HttpError(404, 'unknown-invite')
+    return player
+  }
+
+  /** The player and their friends on one day: most crowns first, then most games, then least time. */
+  async function friendsOn(day: string, you: string): Promise<FriendDay[]> {
+    const ids = [you, ...(await store.getFriends(you))]
+    const [players, all] = await Promise.all([store.getPlayers(ids), store.getDayResults(ids, day)])
+    const results = all.filter((r) => !r.late).sort((a, b) => (rankKey(a) < rankKey(b) ? -1 : 1))
+    const days = players.map((player): FriendDay => ({ ...player, you: player.id === you, crowns: 0, results: {} }))
+    for (const { playerId, game, ms, hints, drops = 0 } of results) {
+      const friend = days.find((d) => d.id === playerId)
+      if (!friend) continue
+      const rivals = results.filter((r) => r.game === game)
+      const rank = rivals.findIndex((r) => r.playerId === playerId) + 1
+      friend.results[game] = { ms, hints, corrected: drops > 0, rank }
+      if (rank === 1 && rivals.length > 1) friend.crowns++
+    }
+    const solved = (d: FriendDay) => Object.values(d.results)
+    const time = (d: FriendDay) => solved(d).reduce((sum, { ms }) => sum + ms, 0)
+    return days.sort(
+      (a, b) => b.crowns - a.crowns || solved(b).length - solved(a).length || time(a) - time(b) || a.name.localeCompare(b.name),
+    )
+  }
 
   async function leaderboard(game: GameId, day: string, playerId?: string): Promise<Leaderboard> {
     const own = playerId ? await store.getResult(playerId, game, day) : null
