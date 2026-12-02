@@ -1,8 +1,11 @@
+import { useEventListener, useIntervalFn } from '@vueuse/core'
 import { createRouter, createWebHistory } from 'vue-router'
 import { usePlayer } from './core/player'
+import { useProgress } from './core/progress'
 import { findGame } from './core/registry'
 import { useSettings } from './core/settings'
 import { difficulties, type Difficulty } from './core/types'
+import { dayKey } from './lib/dates'
 import { randomSeed } from './lib/random'
 import HomePage from './pages/HomePage.vue'
 
@@ -44,3 +47,19 @@ router.beforeEach((to, from) => {
   openDialog(to.fullPath)
   return from.matched.length ? false : { name: 'home' }
 })
+
+/**
+ * A new day starts with a fresh page, which also brings the latest release. Home does that by itself, any
+ * other page when it is left, so a daily that is still being solved at midnight can be finished.
+ */
+export function startNewDays() {
+  const { today } = useProgress()
+  const check = () => {
+    if (router.currentRoute.value.name !== 'play' && dayKey() !== today) location.reload()
+  }
+  router.afterEach((_to, _from, failure) => {
+    if (!failure && dayKey() !== today) location.reload()
+  })
+  useIntervalFn(check, 1000)
+  useEventListener(document, 'visibilitychange', check)
+}

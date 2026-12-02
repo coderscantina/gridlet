@@ -8,11 +8,12 @@ import { usePlayer } from './core/player'
 import { queryClient } from './core/queries'
 import { pruneSessions } from './core/session'
 import { i18n } from './i18n'
-import { router } from './router'
+import { router, startNewDays } from './router'
 import './styles.css'
 
 pruneSessions(dayKey())
 useInstall()
+startNewDays()
 useOutbox()
 void usePlayer().refresh()
 createApp(App).use(router).use(i18n).use(VueQueryPlugin, { queryClient }).mount('#app')
