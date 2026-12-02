@@ -3,7 +3,9 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
-import { advance, mix, pointOnGrid, samples, type Track } from '@/core/gridPointer'
+import { useHeat } from '@/core/heat'
+import { advance, mix, pointOnGrid, samples, shade, type Track } from '@/core/gridPointer'
+import { burst } from '@/core/particles'
 import type { BoardEmits, BoardProps } from '@/core/types'
 import { colOf, rowOf } from '@/lib/grid'
 import { adjacency, type TrailPuzzle } from './generator'
@@ -18,8 +20,11 @@ const { t } = useI18n()
 const STEP_MS = 26
 const BURST = Array.from({ length: 8 }, (_, k) => ({ dx: Math.cos((k * Math.PI) / 4) * 0.7, dy: Math.sin((k * Math.PI) / 4) * 0.7 }))
 
-const CHALK = mix('var(--color-fg)', 'var(--color-muted)', 0.4)
+const CHALK = shade('var(--color-fg)', 'var(--color-ink)', 0.2)
+const CHALK_DUST = ['#e4e1db', '#9c9993']
+const EMBERS = ['#ffd166', '#f5a03c', '#ee6a2c', '#c93a22', '#6b2318']
 
+const root = ref<HTMLElement>()
 const hit = ref<HTMLElement>()
 const dragging = ref(false)
 const pointer = ref<Point | null>(null)
@@ -34,6 +39,8 @@ const adj = computed(() => adjacency(props.puzzle))
 const last = computed(() => Math.max(...props.puzzle.numbers))
 const path = computed(() => props.state.path)
 const head = computed(() => path.value.at(-1))
+/** Segments drawn at speed, with the heat they were drawn at. They glow and cool down. */
+const hot = ref(new Map<string, number>())
 const order = computed(() => new Map(path.value.map((cell, i) => [cell, i])))
 const nextNumber = computed(() => expectedAfter(props.puzzle, path.value))
 const startCell = computed(() => props.puzzle.numbers.indexOf(1))
@@ -97,7 +104,70 @@ const tip = computed<Point | null>(() => {
   return horizontal ? { x: from.x + Math.sign(dx) * length, y: from.y } : { x: from.x, y: from.y + Math.sign(dy) * length }
 })
 
+const part = (point: Point) => ({ x: point.x / size.value, y: point.y / size.value })
+
+/** Below this the line only draws, above it sparks fly. */
+const WARM = 0.22
+/** From here on the tip is on fire. */
+const BURNING = 0.55
+
+/** Keeps flames on the tip while the line is hot, also when the finger pauses for a moment. */
+const heat = useHeat((now, dt) => {
+  root.value?.style.setProperty('--heat', now.toFixed(3))
+  if (!now) hot.value = new Map()
+  if (now < BURNING || !tip.value || props.solved || props.dry) return
+  const fury = (now - BURNING) / (1 - BURNING)
+  const cell = hit.value!.clientWidth / size.value
+  burst(hit.value, part(tip.value), {
+    shape: 'glow',
+    colors: EMBERS,
+    cools: true,
+    // Per second, whatever the frame rate.
+    count: Math.floor((45 + fury * 75) * dt + Math.random()),
+    size: [cell * 0.16, cell * (0.3 + fury * 0.22)],
+    life: [260, 560],
+    speed: [10, 70],
+    gravity: -420,
+    drag: 0.6,
+  })
+})
+
+/** Sparks off a cell the finger just drew, thrown back against its direction. Chalk only leaves dust. */
+function strike(from: number, to: number) {
+  const now = heat.add(1)
+  if (now < WARM) return
+  if (!props.dry) hot.value = new Map(hot.value).set(`${from}-${to}`, now)
+  burst(hit.value, part({ x: x(to), y: y(to) }), {
+    ...(props.dry
+      ? { shape: 'drop', colors: CHALK_DUST, size: [1.5, 3.5] }
+      : { shape: 'spark', colors: now > BURNING ? ['#fff6d6', '#ffd166', '#f5a03c'] : ['#ffffff', '--a', '--b'], size: [1.2, 2.6] }),
+    count: Math.round(2 + now * 9),
+    life: [220, 520],
+    speed: [60, 130 + now * 300],
+    angle: Math.atan2(y(from) - y(to), x(from) - x(to)),
+    spread: 1.9,
+    gravity: 500,
+    drag: 0.7,
+  })
+}
+
+/** The fire goes out with a puff of smoke. */
+function quench() {
+  if (heat.quench() > BURNING && tip.value)
+    burst(hit.value, part(tip.value), {
+      shape: 'drop',
+      colors: ['#55565c', '#3a3b41'],
+      count: 10,
+      size: [6, 16],
+      life: [400, 800],
+      speed: [10, 50],
+      gravity: -120,
+      drag: 0.5,
+    })
+}
+
 function reject(cell: number) {
+  quench()
   blockedCell.value = cell
   shaking.value = false
   requestAnimationFrame(() => (shaking.value = true))
@@ -121,7 +191,12 @@ function apply(next: number[]) {
   pending = next
   const added = next.slice(before)
   batchStart.value = added.length > 1 ? Math.max(0, before - 1) : Infinity
-  if (next.length < before) feedback.back()
+  if (next.length < before) {
+    feedback.back()
+    quench()
+  }
+  // A cut is a step back, whatever it draws after that.
+  else if (before) added.forEach((cell, k) => strike(next[before + k - 1]!, cell))
   added.forEach((cell, k) => {
     const at = (k * STEP_MS) / 1000
     const num = props.puzzle.numbers[cell]!
@@ -210,7 +285,30 @@ function release(e: PointerEvent) {
 
 watch(
   () => props.solved,
-  (now, was) => now && !was && feedback.solved(path.value.length, waveStep.value / 1000),
+  (now, was) => {
+    if (!now || was) return
+    feedback.solved(path.value.length, waveStep.value / 1000)
+    heat.quench()
+    emit('finale', hit.value!.querySelector('[data-last]')!)
+    // A comet runs the whole line and reaches the last number as the chord lands.
+    path.value.forEach((cell, i) =>
+      setTimeout(
+        () =>
+          burst(hit.value, part({ x: x(cell), y: y(cell) }), {
+            shape: 'spark',
+            colors: ['#ffffff', '--a', '--b'],
+            count: 5,
+            size: [1.5, 3],
+            life: [250, 600],
+            speed: [60, 260],
+            gravity: 380,
+            drag: 0.8,
+          }),
+        i * waveStep.value,
+      ),
+    )
+  },
+  { flush: 'post' },
 )
 
 const arrows: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
@@ -240,6 +338,7 @@ function onKey(e: KeyboardEvent) {
 
 <template>
   <div
+    ref="root"
     role="application"
     tabindex="0"
     :aria-label="t('games.trail.board')"
@@ -263,6 +362,10 @@ function onKey(e: KeyboardEvent) {
             <rect width="0.13" height="0.13" :fill="mix(CHALK, 'var(--color-ink)', 0.3)" />
             <rect width="0.13" height="0.075" :fill="CHALK" />
           </pattern>
+          <radialGradient id="trail-heat">
+            <stop offset="0.2" stop-color="var(--color-flame)" stop-opacity="0.8" />
+            <stop offset="1" stop-color="var(--color-flame)" stop-opacity="0" />
+          </radialGradient>
         </defs>
         <g>
           <rect
@@ -307,6 +410,21 @@ function onKey(e: KeyboardEvent) {
             :style="solved ? { animation: `wave 700ms ease ${i * waveStep}ms both` } : { animationDelay: `${delayOf(i)}ms` }"
             data-anim
           />
+          <g class="pointer-events-none">
+            <line
+              v-for="seg in segments.filter((s) => hot.has(s.key))"
+              :key="`hot-${seg.key}`"
+              :x1="x(seg.from)"
+              :y1="y(seg.from)"
+              :x2="x(seg.to)"
+              :y2="y(seg.to)"
+              :stroke="hot.get(seg.key)! > BURNING ? '#ffe2a0' : '#ffffff'"
+              stroke-width="0.46"
+              stroke-linecap="round"
+              class="animate-cool"
+              :style="{ '--glow': hot.get(seg.key)! * 0.9 }"
+            />
+          </g>
           <line
             v-if="tip && head !== undefined && !solved"
             :x1="x(head)"
@@ -319,6 +437,7 @@ function onKey(e: KeyboardEvent) {
           />
         </g>
         <template v-if="tip && !solved">
+          <circle :cx="tip.x" :cy="tip.y" r="0.95" fill="url(#trail-heat)" style="opacity: calc(var(--heat, 0) * 0.85)" />
           <circle
             :cx="tip.x"
             :cy="tip.y"
@@ -345,6 +464,7 @@ function onKey(e: KeyboardEvent) {
           />
           <circle
             v-if="cp.n === last"
+            data-last
             :cx="x(cp.cell)"
             :cy="y(cp.cell)"
             r="0.42"
