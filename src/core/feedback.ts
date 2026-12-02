@@ -52,18 +52,11 @@ interface Note {
   voice?: 'mallet' | 'square'
 }
 
-/** The audio graph, or null while sound is off or iOS still blocks it. */
-function unmuted() {
-  if (!useSettings().value.sound) return null
-  const graph = audio()
-  // Notes queued on a blocked context would all sound at once when it starts.
-  return graph.ctx.state === 'running' || navigator.userActivation.isActive ? graph : null
-}
-
 function play(notes: Note[]) {
-  const graph = unmuted()
-  if (!graph) return
-  const { ctx, out } = graph
+  if (!useSettings().value.sound) return
+  const { ctx, out } = audio()
+  // Notes queued on a blocked context would all sound at once when it starts.
+  if (ctx.state !== 'running' && !navigator.userActivation.isActive) return
   const now = ctx.currentTime
   for (const { freq, at = 0, duration = 0.22, gain = 0.14, voice = 'mallet' } of notes) {
     const start = now + at
@@ -91,53 +84,6 @@ function play(notes: Note[]) {
       osc.stop(start + p.decay + 0.02)
     }
   }
-}
-
-/**
- * An explosion in three layers: a bright crack that marks the hit, a low punch that falls from
- * 320 to 42 Hz, and a roar of noise that starts open and darkens as it fades.
- * Phone speakers can't play the lowest part, so the punch is overdriven. That adds overtones they can play.
- */
-function boom() {
-  const graph = unmuted()
-  if (!graph) return
-  const { ctx, out } = graph
-  const now = ctx.currentTime
-
-  const punch = ctx.createOscillator()
-  punch.frequency.setValueAtTime(320, now)
-  punch.frequency.exponentialRampToValueAtTime(85, now + 0.09)
-  punch.frequency.exponentialRampToValueAtTime(42, now + 0.6)
-  const drive = ctx.createWaveShaper()
-  drive.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 6))
-  const punchEnv = ctx.createGain()
-  punchEnv.gain.setValueAtTime(0, now)
-  punchEnv.gain.linearRampToValueAtTime(0.7, now + 0.003)
-  punchEnv.gain.exponentialRampToValueAtTime(0.0001, now + 1)
-  punch.connect(drive).connect(punchEnv).connect(out)
-  punch.start(now)
-  punch.stop(now + 1.05)
-
-  const noise = ctx.createBuffer(1, ctx.sampleRate * 1.2, ctx.sampleRate)
-  const samples = noise.getChannelData(0)
-  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
-
-  const burst = (type: BiquadFilterType, from: number, to: number, gain: number, decay: number) => {
-    const source = ctx.createBufferSource()
-    source.buffer = noise
-    const filter = ctx.createBiquadFilter()
-    filter.type = type
-    filter.frequency.setValueAtTime(from, now)
-    filter.frequency.exponentialRampToValueAtTime(to, now + decay)
-    const env = ctx.createGain()
-    env.gain.setValueAtTime(gain, now)
-    env.gain.exponentialRampToValueAtTime(0.0001, now + decay)
-    source.connect(filter).connect(env).connect(out)
-    source.start(now)
-    source.stop(now + decay)
-  }
-  burst('highpass', 2500, 1200, 0.6, 0.09)
-  burst('lowpass', 9000, 250, 0.6, 1.1)
 }
 
 /** Time a solved board lights up before the chord, the confetti and the kaboom land. */
@@ -241,9 +187,7 @@ export const feedback = {
     ])
     haptic(buzz.hint)
   },
-  /** A bright chord over a deep boom. */
   win() {
-    boom()
     const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568]
     play(chord.map((freq, i) => ({ freq, at: i * 0.06, duration: 1.1, gain: 0.1 })))
     haptic(buzz.kaboom)
