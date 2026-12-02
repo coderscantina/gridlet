@@ -14,7 +14,8 @@
   --color-raised: #25272c;
   --color-line: #2f3137;
   --color-fg: #f3f0ea;
-  --color-muted: #a29e96;
+  /* Muted is the text colour let through, never a grey of its own, so it holds up on tinted surfaces. */
+  --color-muted: color-mix(in oklab, var(--color-fg) 72%, transparent);
   --color-flame: #f5a03c;
   --color-frost: #8ecae6;
   --color-danger: #f28b82;

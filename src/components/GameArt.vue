@@ -169,7 +169,7 @@ const packPieces = areasOf('aaabbcadbbcdddbcceeecceee', 0.05)
         width="0.88"
         height="0.88"
         rx="0.16"
-        :fill="glideWalls.includes(i) ? 'var(--color-muted)' : 'var(--color-raised)'"
+        :fill="glideWalls.includes(i) ? 'color-mix(in oklab, var(--color-fg) 50%, transparent)' : 'var(--color-raised)'"
       />
       <line x1="0.5" y1="2.5" x2="3.5" y2="2.5" stroke="var(--a)" stroke-opacity="0.35" stroke-width="0.5" stroke-linecap="round" />
       <circle cx="3.5" cy="2.5" r="0.4" fill="var(--a)" />

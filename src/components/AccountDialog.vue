@@ -83,7 +83,7 @@ watch(dialogOpen, (open) => {
             autocomplete="nickname"
             :maxlength="NAME_MAX"
             :placeholder="t('account.nicknameHint', { min: NAME_MIN, max: NAME_MAX })"
-            class="mt-1.5 h-12 w-full rounded-xl bg-raised px-4 text-base ring-1 ring-line outline-none placeholder:text-muted focus-visible:ring-fg/70"
+            class="mt-1.5 h-12 w-full rounded-xl bg-raised px-4 text-base ring-1 ring-line outline-none placeholder:text-fg/50 focus-visible:ring-fg/70"
           />
           <Button type="submit" variant="accent" size="lg" class="mt-3 w-full" :disabled="!validName || isPending">
             <FingerPrintIcon />
