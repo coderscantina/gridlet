@@ -79,7 +79,8 @@ export default {
     week: 'This week',
     statsBest: 'Best',
     statsMax: 'Top streak',
-    streakRules: 'Solve a daily to keep its streak alive. Every 7 days in a row earns a freeze that covers one missed day, up to {max}.',
+    streakRules:
+      'Any daily keeps your day streak alive, and every game has a streak of its own. Each of them starts with a freeze that covers one missed day, and earns another every 7 days, up to {max}.',
   },
   rotation: {
     title: 'Your daily games',

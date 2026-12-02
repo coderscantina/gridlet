@@ -137,7 +137,7 @@ function win() {
     setTimeout(() => (showWin.value = true), finale.value?.hold ?? 1100)
   }, WAVE_MS)
   const run = { ms: Math.round(stopwatch.elapsed.value), hints: hints.value, undos: undos.value, drops: drops.value }
-  outcome.value = progress.recordWin(game.id, { seed, difficulty, ...run }, isDaily ? day : null)
+  outcome.value = progress.recordWin(game.id, difficulty, run, isDaily ? day : null)
   if (isDaily) outbox.submit(entry.id, day, { ...run, state: state.value })
   persist()
 }
@@ -292,7 +292,7 @@ const winProps = computed(() => ({
       v-model:open="showWin"
       :game="entry"
       :mode="mode"
-      :day-number="puzzleNumber(day)"
+      :day="day"
       :difficulty="difficulty"
       :seed="seed"
       v-bind="winProps"

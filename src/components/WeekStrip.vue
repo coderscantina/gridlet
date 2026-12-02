@@ -3,11 +3,14 @@ import { CheckIcon } from '@heroicons/vue/16/solid'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { weekOf } from '@/lib/dates'
+import SnowflakeMark from './SnowflakeMark.vue'
 
 const props = defineProps<{
   today: string
   /** 0..1 per day: share of the day's goal that was met. */
   level: (day: string) => number
+  /** Missed days that a freeze covered. */
+  covered?: string[]
 }>()
 
 const { locale } = useI18n()
@@ -18,6 +21,7 @@ const days = computed(() => {
     key,
     label: format.format(new Date(`${key}T12:00:00Z`)),
     level: props.level(key),
+    covered: props.covered?.includes(key),
     today: key === props.today,
     future: key > props.today,
   }))
@@ -37,6 +41,7 @@ const days = computed(() => {
           :style="{ height: `${day.level * 100}%`, transitionDelay: `${i * 60}ms` }"
         />
         <CheckIcon v-if="day.level >= 1" class="relative size-4 animate-pop text-ink [animation-delay:500ms]" />
+        <SnowflakeMark v-else-if="day.covered" class="relative size-4 text-frost" />
       </span>
     </li>
   </ol>

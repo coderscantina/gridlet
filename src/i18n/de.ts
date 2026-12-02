@@ -82,7 +82,7 @@ export default {
     statsBest: 'Bestzeit',
     statsMax: 'Rekord',
     streakRules:
-      'Löse ein Tagesrätsel, um seine Serie am Leben zu halten. Alle 7 Tage am Stück gibt es einen Joker, der einen verpassten Tag abfängt, bis zu {max}.',
+      'Jedes Tagesrätsel hält deine Tagesserie am Leben, und jedes Spiel hat seine eigene Serie. Jede startet mit einem Joker, der einen verpassten Tag abfängt, und bekommt alle 7 Tage einen neuen, höchstens {max}.',
   },
   rotation: {
     title: 'Deine Tagesrätsel',

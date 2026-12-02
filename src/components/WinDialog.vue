@@ -11,6 +11,7 @@ import { useProgress } from '@/core/progress'
 import type { Game } from '@/core/registry'
 import { useRotation } from '@/core/rotation'
 import type { Difficulty, Mode } from '@/core/types'
+import { puzzleNumber } from '@/lib/dates'
 import { prefersCalm } from '@/lib/motion'
 import { formatTime } from '@/lib/utils'
 import { FlawlessEmblem, nextPraise } from './emblems'
@@ -22,7 +23,7 @@ import WeekStrip from './WeekStrip.vue'
 const props = defineProps<{
   game: Game
   mode: Mode
-  dayNumber: number
+  day: string
   difficulty: Difficulty
   seed: number
   ms: number
@@ -103,7 +104,7 @@ async function share() {
   const name = t(`games.${props.game.id}.name`)
   const lines =
     props.mode === 'daily'
-      ? [`${t('app.name')} · ${name} #${props.dayNumber}`, result, `🔥 ${t('win.shareStreak', { n: props.streak })}`]
+      ? [`${t('app.name')} · ${name} #${puzzleNumber(props.day)}`, result, `🔥 ${t('win.shareStreak', { n: props.streak })}`]
       : [
           `${t('app.name')} · ${name} ${t('win.shareTraining')} (${t(`difficulty.${props.difficulty}`)})`,
           result,
@@ -128,7 +129,8 @@ async function share() {
       />
       <div class="relative">
         <p class="text-sm font-semibold text-fg/85">
-          {{ t(`games.${game.id}.name`) }} · {{ mode === 'daily' ? t('mode.daily', { n: dayNumber }) : t(`difficulty.${difficulty}`) }}
+          {{ t(`games.${game.id}.name`) }} ·
+          {{ mode === 'daily' ? t('mode.daily', { n: puzzleNumber(day) }) : t(`difficulty.${difficulty}`) }}
         </p>
         <component :is="flawless ? FlawlessEmblem : praise.emblem" class="mx-auto mt-5 mb-3 w-24 short:w-20" />
         <DialogTitle class="mt-1 animate-stamp text-4xl [animation-delay:320ms]">{{ title }}</DialogTitle>
@@ -170,10 +172,10 @@ async function share() {
             <p class="font-display text-4xl font-extrabold tabular-nums">{{ Math.round(shownStreak) }}</p>
             <p class="text-left text-sm leading-tight font-semibold text-fg/85">{{ t('home.dayStreak', streak) }}</p>
           </div>
-          <WeekStrip class="mt-4" :today="progress.today" :level="(day) => (progress.dailyResult(game.id, day) ? 1 : 0)" />
+          <WeekStrip class="mt-4" :today="day" :level="(key) => (progress.dailyResult(game.id, key) ? 1 : 0)" />
         </div>
 
-        <LeaderboardPanel v-if="mode === 'daily'" class="mt-3 animate-rise [animation-delay:380ms]" :game="game.id" :day="progress.today" />
+        <LeaderboardPanel v-if="mode === 'daily'" class="mt-3 animate-rise [animation-delay:380ms]" :game="game.id" :day="day" />
 
         <Button variant="secondary" class="mt-5 w-full" @click="share">
           <CheckIcon v-if="copied" />

@@ -5,11 +5,11 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { usePlayer } from '@/core/player'
-import { isFlawless, MAX_FREEZES, useProgress } from '@/core/progress'
+import { isFlawless, useProgress } from '@/core/progress'
 import type { Game } from '@/core/registry'
 import { formatTime } from '@/lib/utils'
 import GameArt from './GameArt.vue'
-import SnowflakeMark from './SnowflakeMark.vue'
+import FreezeMarks from './FreezeMarks.vue'
 import SolvedStatus from './SolvedStatus.vue'
 import StreakFlame from './StreakFlame.vue'
 
@@ -35,7 +35,7 @@ const tiles = computed(() => [
     value: results.value.length ? results.value.filter(isFlawless).length : null,
     of: results.value.length,
   },
-  { icon: TrophyIcon, label: t('home.statsMax'), value: stats.value.maxStreak || null },
+  { icon: TrophyIcon, label: t('home.statsMax'), value: streak.value.max || null },
 ])
 const daily = computed(() => ({ name: 'play', params: { gameId: props.game.id, mode: 'daily' } }))
 const practice = computed(() => ({ name: 'play', params: { gameId: props.game.id, mode: 'train' } }))
@@ -72,10 +72,7 @@ const practice = computed(() => ({ name: 'play', params: { gameId: props.game.id
             </span>
             <span class="sr-only">{{ t('home.dayStreak', streak.count) }}</span>
           </p>
-          <p class="flex gap-0.5" :title="t('streak.freezes', stats.freezes)">
-            <SnowflakeMark v-for="n in MAX_FREEZES" :key="n" class="size-4" :class="n <= stats.freezes ? 'text-frost' : 'text-fg/20'" />
-            <span class="sr-only">{{ t('streak.freezes', stats.freezes) }}</span>
-          </p>
+          <FreezeMarks :ready="streak.freezes" />
         </div>
       </div>
       <p class="mt-1 flex-1 leading-snug text-pretty text-muted">{{ t(`games.${game.id}.tagline`) }}</p>

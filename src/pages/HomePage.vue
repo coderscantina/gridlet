@@ -5,6 +5,7 @@ import { AdjustmentsHorizontalIcon, UserCircleIcon } from '@heroicons/vue/24/out
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppControls from '@/components/AppControls.vue'
+import FreezeMarks from '@/components/FreezeMarks.vue'
 import GameCard from '@/components/GameCard.vue'
 import GameRow from '@/components/GameRow.vue'
 import GridletMark from '@/components/GridletMark.vue'
@@ -14,9 +15,10 @@ import StreakFlame from '@/components/StreakFlame.vue'
 import WeekStrip from '@/components/WeekStrip.vue'
 import { Button } from '@/components/ui/button'
 import { usePlayer } from '@/core/player'
-import { MAX_FREEZES, useProgress } from '@/core/progress'
+import { useProgress } from '@/core/progress'
 import { games } from '@/core/registry'
 import { useRotation } from '@/core/rotation'
+import { MAX_FREEZES } from '@/core/streak'
 import { msUntilTomorrow } from '@/lib/dates'
 import { formatTime } from '@/lib/utils'
 
@@ -24,6 +26,7 @@ const { t, locale } = useI18n()
 const progress = useProgress()
 const { picks, others, level } = useRotation()
 const choosing = ref(false)
+const streak = progress.overallStreak
 
 /** Gridlet is published by Coder's Cantina. Its website has these pages in English only. */
 const legal = {
@@ -109,11 +112,12 @@ const countdown = computed(() => formatTime(msUntilTomorrow(now.value)))
 
         <div class="animate-rise rounded-2xl bg-surface/90 p-5 ring-1 ring-line [animation-delay:120ms]">
           <div class="flex items-center gap-3">
-            <StreakFlame :count="progress.overallStreak.value" embers class="h-24 w-18" />
+            <StreakFlame :count="streak.count" :frozen="streak.frozen" embers class="h-24 w-18" />
             <div>
-              <p class="font-display text-6xl leading-none font-bold tabular-nums">{{ progress.overallStreak.value }}</p>
-              <p class="mt-1 text-sm font-semibold whitespace-nowrap text-muted">{{ t('home.dayStreak', progress.overallStreak.value) }}</p>
+              <p class="font-display text-6xl leading-none font-bold tabular-nums">{{ streak.count }}</p>
+              <p class="mt-1 text-sm font-semibold whitespace-nowrap text-muted">{{ t('home.dayStreak', streak.count) }}</p>
             </div>
+            <FreezeMarks :ready="streak.freezes" class="ml-auto self-start" />
           </div>
           <div class="mt-4 mb-3 flex items-center justify-between gap-3 text-xs font-semibold text-muted">
             <p>{{ t('home.week') }}</p>
@@ -122,7 +126,7 @@ const countdown = computed(() => formatTime(msUntilTomorrow(now.value)))
               {{ t('home.nextIn', { time: countdown }) }}
             </p>
           </div>
-          <WeekStrip :today="progress.today" :level="level" />
+          <WeekStrip :today="progress.today" :level="level" :covered="streak.covered" />
         </div>
       </section>
 
