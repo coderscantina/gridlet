@@ -19,6 +19,7 @@ const buzz = {
   buildUp: [10, 90, 14, 75, 20, 60, 28, 48, 36, 36, 46, 24, 60, 14, 129],
   /** One long blast, then aftershocks that fade out. */
   kaboom: [260, 30, 110, 40, 70, 55, 45, 70, 28, 90, 16],
+  erupt: [180, 25, 120, 25, 80],
 } satisfies Record<string, Pattern>
 
 /** From the first part of the finale to its chord. */
@@ -187,6 +188,22 @@ export const feedback = {
         voice: 'noise' as const,
       })),
     )
+  },
+  /** One beat of a flame that is getting angry, stronger with `force` from 0 to 1. */
+  growl(force: number) {
+    play([
+      { freq: 62 + force * 30, to: 44, duration: 0.16, gain: 0.08 + force * 0.2, voice: 'mallet' },
+      { freq: 300 + force * 1100, to: 160, duration: 0.2, gain: 0.03 + force * 0.09, voice: 'noise' },
+    ])
+    haptic([Math.round(8 + force * 48)])
+  },
+  /** The flame loses its temper. */
+  erupt() {
+    play([
+      { freq: 120, to: 30, duration: 0.7, gain: 0.45, voice: 'mallet' },
+      { freq: 4200, to: 140, duration: 0.9, gain: 0.26, voice: 'noise' },
+    ])
+    haptic(buzz.erupt)
   },
   win() {
     const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568]

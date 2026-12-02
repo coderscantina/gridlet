@@ -116,8 +116,8 @@ const countdown = computed(() => formatTime(msUntilTomorrow(now.value)))
 
         <div class="animate-rise rounded-2xl bg-surface/90 p-5 ring-1 ring-line [animation-delay:120ms]">
           <div class="flex items-center gap-3">
-            <StreakFlame :count="streak.count" :frozen="streak.frozen" embers class="h-24 w-18" />
-            <div>
+            <StreakFlame :count="streak.count" :frozen="streak.frozen" large class="h-24 w-18" />
+            <div class="relative">
               <p class="font-display text-6xl leading-none font-bold tabular-nums">{{ streak.count }}</p>
               <p class="mt-1 text-sm font-semibold whitespace-nowrap text-muted">{{ t('home.dayStreak', streak.count) }}</p>
             </div>

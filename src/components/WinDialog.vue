@@ -167,9 +167,9 @@ const result = computed(() =>
 
         <div v-if="mode === 'daily' && !late" class="mt-6 animate-rise rounded-2xl bg-ink/60 p-4 ring-1 ring-line [animation-delay:300ms]">
           <div class="flex items-center justify-center gap-3">
-            <StreakFlame :count="streak" embers class="h-16 w-12" />
-            <p class="font-display text-4xl font-extrabold tabular-nums">{{ Math.round(shownStreak) }}</p>
-            <p class="text-left text-sm leading-tight font-semibold text-fg/85">{{ t('home.dayStreak', streak) }}</p>
+            <StreakFlame :count="streak" large class="h-16 w-12" />
+            <p class="relative font-display text-4xl font-extrabold tabular-nums">{{ Math.round(shownStreak) }}</p>
+            <p class="relative text-left text-sm leading-tight font-semibold text-fg/85">{{ t('home.dayStreak', streak) }}</p>
           </div>
           <WeekStrip class="mt-4" :today="day" :level="(key) => (progress.dailyResult(game.id, key) ? 1 : 0)" />
         </div>

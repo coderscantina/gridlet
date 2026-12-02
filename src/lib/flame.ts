@@ -46,16 +46,16 @@ export function walkBack(line: readonly Point[], length: number): Point[] {
 
 /**
  * The middle of the flame, from its head to its tip: along the line it burns on, then up, the way a flame
- * stands when nothing moves. `time` is in seconds.
+ * stands when nothing moves. `time` is in seconds. `lean` is how far it turns to the side before it goes up, in radians.
  */
-export function spine(line: readonly Point[], length: number, tongue: number, time: number): Point[] {
+export function spine(line: readonly Point[], length: number, tongue: number, time: number, lean = 0): Point[] {
   const points = walkBack(line, length)
   const [before, end] = [points.at(-2)!, points.at(-1)!]
   let heading = Math.atan2(end.y - before.y, end.x - before.x)
   let { x, y } = end
   const steps = Math.ceil(tongue / STEP)
   for (let i = 1; i <= steps; i++) {
-    const sway = -Math.PI / 2 + Math.sin(time * 9 - i * 0.35) * 0.55
+    const sway = -Math.PI / 2 + lean * (1 - i / steps) + Math.sin(time * 9 - i * 0.35) * 0.55
     const turn = Math.atan2(Math.sin(sway - heading), Math.cos(sway - heading))
     heading += turn * 0.28
     x += Math.cos(heading) * STEP
@@ -65,8 +65,8 @@ export function spine(line: readonly Point[], length: number, tongue: number, ti
   return points
 }
 
-/** Outline of one sheet: round at the head, licking along its sides, and pointed at the tip. */
-export function sheetPath(middle: readonly Point[], { radius, reach }: Sheet, size: number, time: number): string {
+/** Outline of one sheet: round at the head, licking along its sides, and pointed at the tip. `wild` is how far the sides lick. */
+export function sheetPath(middle: readonly Point[], { radius, reach }: Sheet, size: number, time: number, wild = 0.55): string {
   const count = Math.max(3, Math.round(middle.length * reach))
   const left: Point[] = []
   const right: Point[] = []
@@ -81,7 +81,7 @@ export function sheetPath(middle: readonly Point[], { radius, reach }: Sheet, si
       const normal = { x: -Math.sin(heading) * side, y: Math.cos(heading) * side }
       // Tongues travel towards the tip, and stand higher on the side that faces up.
       const lick = Math.sin(i * 0.62 - time * 17 + side * 1.7) * 0.6 + Math.sin(i * 0.31 - time * 11 - side + radius * 9) * 0.4
-      const wide = radius * size * taper * (1 + lick * 0.55 * Math.min(1, u * 2.2) + Math.max(0, -normal.y) * 0.3 * u)
+      const wide = radius * size * taper * (1 + lick * wild * Math.min(1, u * 2.2) + Math.max(0, -normal.y) * 0.3 * u)
       const point = { x: here.x + normal.x * wide, y: here.y + normal.y * wide }
       if (side < 0) left.push(point)
       else right.push(point)
@@ -104,12 +104,25 @@ const tongues = [
   { x: 0, y: 0, width: 0.92, height: 1.05, pace: 0.54, phase: 0 },
 ]
 
-/** A standing flame, one path per sheet. The tongues dance at their own pace and melt into one shape. */
-export function standing(size: number, time: number): string[] {
-  const parts = tongues.map(({ x, y, width, height, pace, phase }) => {
+/** Only an angry flame has them. They shoot out to the sides and curl up. */
+const horns = [
+  { x: -0.24, y: -0.04, width: 0.56, height: 0.92, pace: 0.66, phase: 1.2, lean: -1.25 },
+  { x: 0.24, y: -0.04, width: 0.56, height: 0.98, pace: 0.6, phase: 3.3, lean: 1.25 },
+]
+
+/**
+ * A standing flame, one path per sheet. The tongues dance at their own pace and melt into one shape.
+ * `rage` is 0 for a calm flame and 1 for an angry one.
+ */
+export function standing(size: number, time: number, rage = 0): string[] {
+  const all = [
+    ...tongues.map((tongue) => ({ ...tongue, lean: 0 })),
+    ...(rage > 0.02 ? horns.map((horn) => ({ ...horn, width: horn.width * Math.min(1, rage * 2), height: horn.height * rage })) : []),
+  ]
+  const parts = all.map(({ x, y, width, height, pace, phase, lean }) => {
     const at = time * pace + phase
     const stretch = 1 + Math.sin(at * 5.3) * 0.1 + Math.sin(at * 8.9) * 0.06
-    return { middle: spine([{ x, y }], 0, height * size * stretch, at), width: width * size, at }
+    return { middle: spine([{ x, y }], 0, height * size * stretch, at, lean), width: width * size, at }
   })
-  return sheets.map((sheet) => parts.map(({ middle, width, at }) => sheetPath(middle, sheet, width, at)).join(''))
+  return sheets.map((sheet) => parts.map(({ middle, width, at }) => sheetPath(middle, sheet, width, at, 0.55 + rage * 0.35)).join(''))
 }
