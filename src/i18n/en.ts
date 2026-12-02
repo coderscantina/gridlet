@@ -106,7 +106,7 @@ export default {
       rules: {
         a: 'Drag to mark a rectangle. Each one holds exactly one number.',
         b: 'The number is the size of its rectangle. A small glyph, when shown, fixes the shape: square, wide or tall.',
-        c: 'Cover the whole grid without overlaps. Tap a rectangle to remove it.',
+        c: 'Cover the whole grid without overlaps. Tap a rectangle to remove it, or keep dragging against it to replace it.',
       },
       board: 'Plots board. Drag across cells to mark a rectangle.',
     },

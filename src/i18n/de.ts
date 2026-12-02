@@ -109,7 +109,7 @@ export default {
       rules: {
         a: 'Zieh ein Rechteck auf. Jedes enthält genau eine Zahl.',
         b: 'Die Zahl gibt die Größe des Rechtecks an. Ein kleines Symbol legt, falls vorhanden, die Form fest: quadratisch, breit oder hoch.',
-        c: 'Bedecke das ganze Feld ohne Überlappung. Tippe auf ein Rechteck, um es zu entfernen.',
+        c: 'Bedecke das ganze Feld ohne Überlappung. Tippe auf ein Rechteck, um es zu entfernen, oder zieh weiter dagegen, um es zu ersetzen.',
       },
       board: 'Plots-Spielfeld. Zieh über die Felder, um ein Rechteck zu markieren.',
     },

@@ -100,6 +100,8 @@ function stepTo(cell: number): boolean {
 
 /** Last pointer position the trace has followed, so each move walks the cells crossed since then. */
 let followed: GridPoint | null = null
+/** The trace is stuck behind the finger; it bumps once, not on every cell the finger moves on. */
+let blocked = false
 
 function onPointerDown(e: PointerEvent) {
   if (props.solved || !grid.value) return
@@ -109,6 +111,7 @@ function onPointerDown(e: PointerEvent) {
   moved.value = false
   pointer.value = followed = pointOnGrid(grid.value, e, rows.value, cols.value)
   trace.value = [cell]
+  blocked = false
   if (!owner.value.has(cell)) feedback.step(0)
 }
 
@@ -125,7 +128,12 @@ function onPointerMove(e: PointerEvent) {
     moved.value = true
     followed = point
     if (owner.value.has(trace.value[0]!)) continue
-    for (const cell of crossed) if (!stepTo(cell)) break
+    for (const cell of crossed) {
+      const wasBlocked = blocked
+      blocked = !stepTo(cell)
+      if (blocked && !wasBlocked) feedback.bump()
+      if (blocked) break
+    }
   }
   const added = trace.value.length - before
   for (let k = 0; k < added; k++) feedback.step(before + k, k * 0.026)

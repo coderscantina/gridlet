@@ -130,6 +130,8 @@ function apply(next: number[]) {
 
 /** Pressing on an out-of-order checkpoint shakes once per visit, not on every pointer move. */
 let rejected: number | null = null
+/** The line can't follow the finger; it bumps once, not on every cell the finger moves on. */
+let blocked = false
 
 /** One step toward `cell` from `current`: shakes once on an out-of-order checkpoint. Returns the new path or null. */
 function steerFrom(current: number[], cell: number, point: Point): number[] | null {
@@ -138,6 +140,9 @@ function steerFrom(current: number[], cell: number, point: Point): number[] | nu
   const outOfOrder = num > 0 && num !== expectedAfter(props.puzzle, current) && !current.includes(cell)
   if (outOfOrder && rejected !== cell && (!next || next.at(-1) !== cell)) reject(cell)
   rejected = outOfOrder ? cell : null
+  const wasBlocked = blocked
+  blocked = !next && cell !== current.at(-1)
+  if (blocked && !wasBlocked && !outOfOrder) feedback.bump()
   return next
 }
 
@@ -151,6 +156,7 @@ function onPointerDown(e: PointerEvent) {
   dragging.value = true
   pointer.value = followed = point
   rejected = null
+  blocked = false
   fresh = true
   if (path.value.length) {
     const next = steerFrom(path.value, point.cell, point)

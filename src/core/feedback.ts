@@ -140,6 +140,8 @@ const buzz = {
   step: [14],
   back: [8],
   place: [30],
+  bump: [22],
+  breakThrough: [20, 30, 50],
   checkpoint: [24, 40, 36],
   error: [45, 55, 45],
   hint: [18, 60, 18],
@@ -192,6 +194,19 @@ export const feedback = {
       { freq: base, at: 0.03, duration: 0.28, gain: 0.1 },
     ])
     haptic(buzz.place)
+  },
+  /** The finger runs into something that won't give way. Softer than `error`, since nothing went wrong. */
+  bump() {
+    play([{ freq: 110, duration: 0.11, gain: 0.2 }])
+    haptic(buzz.bump)
+  },
+  /** Pushing on against a `bump` got through. */
+  breakThrough() {
+    play([
+      { freq: 110, duration: 0.14, gain: 0.2 },
+      { freq: 165, at: 0.05, duration: 0.2, gain: 0.16 },
+    ])
+    haptic(buzz.breakThrough)
   },
   /** A rising run with a tap per note, used when a word lands. */
   sweep(count: number, interval: number, from: number) {

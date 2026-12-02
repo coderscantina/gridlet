@@ -19,6 +19,8 @@ Rules for Gridlet's look and feel. Settled through scored rounds; each rule list
 
 - Top bar: back, name with mode and difficulty below, the timer as plain tabular text, help. Progress is a 4px line in the game's colour. Scored 8.
 - Undo, Clear and Hint form one toolbar with hairline dividers; the hint count sits inline. Scored 9.
+- Plots: a drag stops at placed rectangles. Keep pushing for 450 ms and they fade, then give way. Faded means "this drag replaces it". Settled 2026-12-02. Lost: replacing whatever the drag touched.
+- Whatever stops the finger gives the same soft bump, sound and vibration, in every game. The harsher error is for wrong moves.
 - Fuse tiles are tinted by value: each doubling turns the hue one step, so equal numbers match at a glance. Multipliers are dashed diamonds, not filled tiles. A proven dead end dims the board and centres one line of text over it.
 
 ## Dialogs

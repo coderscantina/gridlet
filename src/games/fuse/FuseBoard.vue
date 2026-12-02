@@ -121,6 +121,7 @@ function onPointerMove(e: PointerEvent) {
   const to = target(size.value, board.value.cells, d.cell, dir)
   const reach = to === null ? 0.15 : 1
   if (to !== null && to !== dragTarget.value) feedback.step(exponent(board.value.cells[d.cell]!))
+  if (to === null && dir !== d.dir) feedback.bump()
   drag.value = { ...d, dir, offset: Math.min(Math.abs(dir === 'left' || dir === 'right' ? dx : dy), reach) }
 }
 
@@ -137,8 +138,16 @@ function onPointerUp(e: PointerEvent) {
   if (pointOnGrid(grid.value, e, size.value, size.value, 0).cell !== d.cell) return
   const from = selected.value
   if (from !== null && from !== d.cell && targetsOf(from).has(d.cell)) move(from, d.cell)
-  else if (isTile(board.value.cells[d.cell]!)) selected.value = from === d.cell ? null : d.cell
-  else selected.value = null
+  else select(d.cell)
+}
+
+/** Selects the tile in `cell`. An empty cell, or the tile that is already selected, clears the selection. */
+function select(cell: number) {
+  const value = board.value.cells[cell]!
+  const next = isTile(value) && selected.value !== cell ? cell : null
+  if (next !== null) feedback.step(exponent(value))
+  else if (selected.value !== null) feedback.back()
+  selected.value = next
 }
 
 function onPointerCancel() {
@@ -164,8 +173,7 @@ function onKey(e: KeyboardEvent) {
   }
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault()
-    if (selected.value === cursor.value) selected.value = null
-    else if (isTile(board.value.cells[cursor.value]!)) selected.value = cursor.value
+    if (isTile(board.value.cells[cursor.value]!)) select(cursor.value)
     else reject()
   }
   if (e.key === 'Escape') selected.value = null
