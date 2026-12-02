@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
 import { cellsAlong, mix, pointOnGrid, samples, type GridPoint } from '@/core/gridPointer'
 import type { BoardEmits, BoardProps } from '@/core/types'
@@ -382,6 +383,7 @@ function onKey(e: KeyboardEvent) {
           </g>
         </g>
       </svg>
+      <HapticSwitch />
     </div>
   </div>
 </template>

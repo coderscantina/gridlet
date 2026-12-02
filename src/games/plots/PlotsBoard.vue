@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
 import { mix, palette, pointOnGrid } from '@/core/gridPointer'
 import type { BoardEmits, BoardProps } from '@/core/types'
@@ -219,6 +220,7 @@ function onPointerCancel() {
           </svg>
         </div>
       </div>
+      <HapticSwitch />
     </div>
   </div>
 </template>

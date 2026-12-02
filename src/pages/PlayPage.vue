@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppControls from '@/components/AppControls.vue'
+import HapticSwitch from '@/components/HapticSwitch.vue'
 import RulesDialog from '@/components/RulesDialog.vue'
 import WinDialog from '@/components/WinDialog.vue'
 import { Button } from '@/components/ui/button'
@@ -204,18 +205,21 @@ const winProps = computed(() => ({
     </div>
 
     <div v-else data-shot="play-controls" class="mt-4 flex shrink-0 divide-x divide-line overflow-hidden rounded-xl bg-surface ring-1 ring-line">
-      <Button variant="ghost" class="flex-1 rounded-none text-fg" :disabled="solved || !history.length" @click="undo">
+      <Button variant="ghost" class="relative flex-1 rounded-none text-fg" :disabled="solved || !history.length" @click="undo">
         <Undo2 />
         {{ t('play.undo') }}
+        <HapticSwitch />
       </Button>
-      <Button variant="ghost" class="flex-1 rounded-none text-fg" :disabled="solved" @click="reset">
+      <Button variant="ghost" class="relative flex-1 rounded-none text-fg" :disabled="solved" @click="reset">
         <RotateCcw />
         {{ t('play.reset') }}
+        <HapticSwitch />
       </Button>
-      <Button variant="ghost" class="flex-1 rounded-none text-fg" :disabled="solved" @click="hint">
+      <Button variant="ghost" class="relative flex-1 rounded-none text-fg" :disabled="solved" @click="hint">
         <Lightbulb />
         {{ t('play.hint') }}
         <span v-if="hints" class="text-muted tabular-nums">{{ hints }}</span>
+        <HapticSwitch />
       </Button>
     </div>
 

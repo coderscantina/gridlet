@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
 import { pointOnGrid } from '@/core/gridPointer'
 import type { BoardEmits, BoardProps } from '@/core/types'
@@ -267,6 +268,7 @@ watch(
           {{ t('games.fuse.stuck') }}
         </p>
       </Transition>
+      <HapticSwitch />
     </div>
   </div>
 </template>

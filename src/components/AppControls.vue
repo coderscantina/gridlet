@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { haptic, hapticsSupported } from '@/core/haptics'
 import { useSettings } from '@/core/settings'
 import { locales } from '@/i18n'
+import HapticSwitch from './HapticSwitch.vue'
 
 const settings = useSettings()
 const { t } = useI18n()
@@ -37,12 +38,14 @@ function cycleLocale() {
       v-if="hapticsSupported"
       variant="ghost"
       size="icon"
+      class="relative"
       :aria-label="t('common.vibration')"
       :aria-pressed="settings.haptics"
       @click="toggleHaptics"
     >
       <Vibrate v-if="settings.haptics" />
       <VibrateOff v-else />
+      <HapticSwitch v-if="!settings.haptics" force />
     </Button>
     <Button variant="ghost" size="sm" :aria-label="t('common.language')" @click="cycleLocale">
       <Languages />
