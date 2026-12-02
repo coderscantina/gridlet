@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { generateFuse } from '@/games/fuse/generator'
+import { generatePlots } from '@/games/plots/generator'
+import { generateTrail } from '@/games/trail/generator'
+import { generateWeave } from '@/games/weave/generator'
+import { dailyDifficulty, dailySeed } from './daily'
+import { verifyDaily } from './verify'
+
+const day = '2026-12-04'
+const level = dailyDifficulty(day)
+const trail = generateTrail(dailySeed('trail', day), level).solution
+const plots = generatePlots(dailySeed('plots', day), level).solution
+const weave = generateWeave(dailySeed('weave', day), level).words.map(({ cells }, word) => ({ word, cells }))
+const fuse = generateFuse(dailySeed('fuse', day), level).solution
+
+describe('verifyDaily', () => {
+  it('accepts a real solution of every game', () => {
+    expect(verifyDaily('trail', day, { path: trail })).toBe(true)
+    expect(verifyDaily('plots', day, { rects: plots })).toBe(true)
+    expect(verifyDaily('weave', day, { found: weave })).toBe(true)
+    expect(verifyDaily('fuse', day, { moves: fuse })).toBe(true)
+  })
+
+  it("rejects another day's solution", () => {
+    expect(verifyDaily('trail', '2026-12-05', { path: trail })).toBe(false)
+    expect(verifyDaily('plots', '2026-12-05', { rects: plots })).toBe(false)
+    expect(verifyDaily('weave', '2026-12-05', { found: weave })).toBe(false)
+    expect(verifyDaily('fuse', '2026-12-05', { moves: fuse })).toBe(false)
+  })
+
+  it('rejects boards that only look finished', () => {
+    const jumpy = [trail[0], ...trail.slice(1, -1).sort((a, b) => a - b), trail.at(-1)]
+    expect(verifyDaily('trail', day, { path: jumpy })).toBe(false)
+    expect(verifyDaily('plots', day, { rects: plots.map(() => plots[0]) })).toBe(false)
+    expect(verifyDaily('weave', day, { found: weave.map((f) => ({ ...f, cells: [] })) })).toBe(false)
+    expect(verifyDaily('weave', day, { found: weave.map(() => weave[0]) })).toBe(false)
+    expect(verifyDaily('fuse', day, { moves: [...fuse].reverse() })).toBe(false)
+  })
+
+  it.each([null, 'solved', {}, { path: [null], rects: [null], found: [null], moves: [null] }])('survives junk: %j', (junk) => {
+    for (const game of ['trail', 'plots', 'weave', 'fuse'] as const) expect(verifyDaily(game, day, junk)).toBe(false)
+  })
+})
