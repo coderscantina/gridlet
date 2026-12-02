@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
-import { pointOnGrid } from '@/core/gridPointer'
+import { pointOnGrid, shade } from '@/core/gridPointer'
 import type { BoardEmits, BoardProps } from '@/core/types'
 import { arrowKeys, colOf, directions, neighbor, rowOf, step, type Direction } from '@/lib/grid'
 import { isMultiplier, isTile, replay, solve, target } from './rules'
@@ -76,7 +76,7 @@ function surface(value: number, cell: number) {
   const lifted = active.value === cell
   return {
     color,
-    background: `color-mix(in oklch, ${color} ${lifted ? 30 : 18}%, var(--color-raised))`,
+    background: shade(color, 'var(--color-raised)', lifted ? 0.7 : 0.82),
     boxShadow: `inset 0 0 0 1.5px color-mix(in oklch, ${color} ${lifted ? 90 : 40}%, transparent)${lifted ? `, 0 12px 28px -10px ${color}` : ''}`,
   }
 }
@@ -188,14 +188,14 @@ watch(
     role="application"
     tabindex="0"
     :aria-label="t('games.fuse.board')"
-    class="group/board relative aspect-square w-full max-w-[100cqh] touch-none rounded-[1.75rem] bg-surface p-[3%] ring-1 ring-line transition-[box-shadow,filter] duration-700 outline-none select-none focus-visible:ring-2 focus-visible:ring-fg/50"
+    class="group/board relative w-full max-w-[100cqh] touch-none rounded-[1.75rem] bg-surface p-[3%] ring-1 ring-line transition-[box-shadow,filter] duration-700 outline-none select-none focus-visible:ring-2 focus-visible:ring-fg/50"
     :class="[shaking && 'animate-shake', solved && 'shadow-[0_0_60px_-10px_var(--a)]', dry && 'saturate-15']"
     @keydown="onKey"
     @animationend="shaking = false"
   >
     <div
       ref="grid"
-      class="@container relative size-full"
+      class="@container relative aspect-square w-full"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"

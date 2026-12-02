@@ -4,7 +4,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HapticSwitch from '@/components/HapticSwitch.vue'
 import { feedback } from '@/core/feedback'
-import { mix, palette, pointOnGrid } from '@/core/gridPointer'
+import { mix, palette, pointOnGrid, shade } from '@/core/gridPointer'
 import type { BoardEmits, BoardProps } from '@/core/types'
 import { contains, overlaps, type PlotsPuzzle, type Rect, type Shape } from './generator'
 import { clueOf, fits, place, reach, rectBetween, type PlotsState } from './rules'
@@ -53,7 +53,7 @@ function surface({ clue, valid }: View) {
   const color = colorOf(clue)
   if (valid)
     return {
-      background: mix(color, 'var(--color-ink)', 0.18),
+      background: shade(color, 'var(--color-ink)', 0.18),
       boxShadow: `0 10px 30px -14px ${color}, inset 0 1px 0 rgb(255 255 255 / 0.25)`,
     }
   return {
@@ -177,14 +177,14 @@ watch(
 
 <template>
   <div
-    class="relative aspect-square w-full max-w-[100cqh] rounded-[1.75rem] bg-surface p-[3%] ring-1 ring-line transition-[box-shadow,filter] duration-700"
+    class="relative w-full max-w-[100cqh] rounded-[1.75rem] bg-surface p-[3%] ring-1 ring-line transition-[box-shadow,filter] duration-700"
     :class="[solved && 'shadow-[0_0_60px_-10px_var(--a)]', dry && 'saturate-15']"
   >
     <div
       ref="grid"
       role="application"
       :aria-label="t('games.plots.board')"
-      class="relative size-full touch-none select-none"
+      class="relative aspect-square w-full touch-none select-none"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
