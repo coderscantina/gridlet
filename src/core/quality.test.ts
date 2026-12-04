@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { duskQuality, generateDusk } from '@/games/dusk/generator'
 import { fuseQuality, generateFuse } from '@/games/fuse/generator'
 import { generateGlide, glideQuality } from '@/games/glide/generator'
 import { generatePack, packQuality } from '@/games/pack/generator'
@@ -38,6 +39,7 @@ const games = [
   game('glide', 224112631, generateGlide, glideQuality),
   game('perch', 8802928, generatePerch, perchQuality),
   game('pack', 1540644870, generatePack, packQuality),
+  game('dusk', 3018517018, generateDusk, duskQuality),
 ]
 
 describe('rated puzzles', () => {

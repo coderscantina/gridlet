@@ -1,3 +1,5 @@
+import { generateDusk } from '@/games/dusk/generator'
+import { verifyDusk } from '@/games/dusk/verify'
 import { generateFuse } from '@/games/fuse/generator'
 import { verifyFuse } from '@/games/fuse/verify'
 import { generateGlide } from '@/games/glide/generator'
@@ -33,6 +35,7 @@ const checks = {
   glide: check(generateGlide, verifyGlide),
   perch: check(generatePerch, verifyPerch),
   pack: check(generatePack, verifyPack),
+  dusk: check(generateDusk, verifyDusk),
 } satisfies Record<GameId, unknown>
 
 export const gameIds = Object.keys(checks) as GameId[]

@@ -8,6 +8,7 @@ import { dailyDifficulty, dailySeed } from '@/core/daily'
 import { misfit, type Quality } from '@/core/quality'
 import type { GameId } from '@/core/registry'
 import { difficulties, type Difficulty } from '@/core/types'
+import { duskQuality, generateDusk } from '@/games/dusk/generator'
 import { fuseQuality, generateFuse } from '@/games/fuse/generator'
 import { generateGlide, glideQuality } from '@/games/glide/generator'
 import { generatePack, packQuality } from '@/games/pack/generator'
@@ -39,6 +40,7 @@ const games = {
   glide: game(generateGlide, glideQuality),
   perch: game(generatePerch, perchQuality),
   pack: game(generatePack, packQuality),
+  dusk: game(generateDusk, duskQuality),
 } satisfies Record<GameId, unknown>
 
 const args = process.argv.slice(2)

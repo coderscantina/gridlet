@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { generateDusk } from '@/games/dusk/generator'
 import { generateFuse } from '@/games/fuse/generator'
 import { generateGlide } from '@/games/glide/generator'
 import { shortest } from '@/games/glide/rules'
@@ -22,6 +23,7 @@ const glideBoard = generateGlide(dailySeed('glide', day), level, day)
 const glide = shortest(glideBoard, glideBoard.start, new Set())!
 const perch = generatePerch(dailySeed('perch', day), level, day).solution
 const pack = generatePack(dailySeed('pack', day), level, day).solution
+const dusk = generateDusk(dailySeed('dusk', day), level).solution
 
 describe('verifyDaily', () => {
   it('accepts a real solution of every game', () => {
@@ -32,6 +34,7 @@ describe('verifyDaily', () => {
     expect(verifyDaily('glide', day, { moves: glide })).toBe(true)
     expect(verifyDaily('perch', day, { birds: perch, marks: [] })).toBe(true)
     expect(verifyDaily('pack', day, { at: pack })).toBe(true)
+    expect(verifyDaily('dusk', day, { cells: dusk })).toBe(true)
   })
 
   it('checks Weave against the puzzles of its day, before and after they changed', () => {
@@ -46,6 +49,7 @@ describe('verifyDaily', () => {
     expect(verifyDaily('glide', '2026-12-05', { moves: glide })).toBe(false)
     expect(verifyDaily('perch', '2026-12-05', { birds: perch })).toBe(false)
     expect(verifyDaily('pack', '2026-12-05', { at: pack })).toBe(false)
+    expect(verifyDaily('dusk', '2026-12-05', { cells: dusk })).toBe(false)
   })
 
   it('rejects boards that only look finished', () => {
@@ -59,12 +63,14 @@ describe('verifyDaily', () => {
     expect(verifyDaily('perch', day, { birds: perch.map(() => perch[0]) })).toBe(false)
     expect(verifyDaily('perch', day, { birds: perch.map((_, i) => i) })).toBe(false)
     expect(verifyDaily('pack', day, { at: pack.map(() => 0) })).toBe(false)
+    expect(verifyDaily('dusk', day, { cells: dusk.map((kind) => 1 - kind) })).toBe(false)
+    expect(verifyDaily('dusk', day, { cells: dusk.map(() => 2) })).toBe(false)
   })
 
-  it.each([null, 'solved', {}, { path: [null], rects: [null], found: [null], moves: [null], birds: [null], at: [null] }])(
+  it.each([null, 'solved', {}, { path: [null], rects: [null], found: [null], moves: [null], birds: [null], at: [null], cells: [null] }])(
     'survives junk: %j',
     (junk) => {
-      for (const game of ['trail', 'plots', 'weave', 'fuse', 'glide', 'perch', 'pack'] as const)
+      for (const game of ['trail', 'plots', 'weave', 'fuse', 'glide', 'perch', 'pack', 'dusk'] as const)
         expect(verifyDaily(game, day, junk)).toBe(false)
     },
   )

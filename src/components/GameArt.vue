@@ -55,6 +55,40 @@ const birds = [
   { x: 2, y: 3 },
   { x: 4, y: 4 },
 ]
+/** Suns and moons on a sky that melts together, with a sign of each kind. */
+const duskSkies = [
+  {
+    sun: true,
+    cells: [
+      [0, 1],
+      [1, 1],
+      [1, 2],
+    ],
+  },
+  {
+    sun: false,
+    cells: [
+      [0, 2],
+      [0, 3],
+      [1, 3],
+    ],
+  },
+  {
+    sun: true,
+    cells: [
+      [2, 3],
+      [3, 3],
+    ],
+  },
+  {
+    sun: false,
+    cells: [
+      [3, 1],
+      [3, 2],
+      [2, 1],
+    ],
+  },
+].map(({ sun, cells }) => ({ sun, cells, path: outline(cells as [number, number][], 0.05, 0.2) }))
 const packPieces = areasOf('aaabbcadbbcdddbcceeecceee', 0.05)
 </script>
 
@@ -193,6 +227,29 @@ const packPieces = areasOf('aaabbcadbbcdddbcceeecceee', 0.05)
         :d="d"
         :fill="['var(--a)', 'var(--color-raised)', 'var(--color-raised)', 'var(--b)', 'var(--color-raised)'][i]"
       />
+    </template>
+
+    <template v-else-if="game === 'dusk'">
+      <rect
+        v-for="(c, i) in cells"
+        :key="i"
+        :x="c.x - 0.44"
+        :y="c.y - 0.44"
+        width="0.88"
+        height="0.88"
+        rx="0.16"
+        fill="var(--color-raised)"
+      />
+      <template v-for="(sky, i) in duskSkies" :key="`s${i}`">
+        <path :d="sky.path" :fill="sky.sun ? 'var(--b)' : 'var(--a)'" fill-opacity="0.35" />
+        <g v-for="[row, col] in sky.cells" :key="`${row}${col}`" :transform="`translate(${col! + 0.5} ${row! + 0.5})`">
+          <g v-if="sky.sun" fill="var(--b)" stroke="var(--b)" stroke-width="0.08" stroke-linecap="round">
+            <circle r="0.15" />
+            <path v-for="k in 8" :key="k" d="M0-.23V-.31" :transform="`rotate(${k * 45})`" />
+          </g>
+          <path v-else d="M.02-.29A.28.28 0 1 0 .29 .06A.22.22 0 0 1 .02-.29Z" fill="var(--a)" />
+        </g>
+      </template>
     </template>
 
     <template v-else>

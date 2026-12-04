@@ -311,5 +311,16 @@ export default {
       },
       board: 'Pack-Spielfeld. Zieh Teile aus der Ablage darunter aufs Feld.',
     },
+    dusk: {
+      name: 'Dusk',
+      tagline: 'Halb Sonne, halb Mond.',
+      rules: {
+        a: 'Tippe auf ein Feld für eine Sonne, noch mal für einen Mond und ein drittes Mal, um es zu leeren.',
+        b: 'In jede Zeile und jede Spalte gehören drei Sonnen und drei Monde, und nie mehr als zwei gleiche nebeneinander.',
+        c: 'Felder mit einem = dazwischen sind gleich, Felder mit einem × verschieden. Jedes Rätsel ist ohne Raten lösbar.',
+        d: 'Ein Feld zu ändern, nachdem du woanders weitergemacht hast, kostet Tinte, ein Tipp noch mehr. Ohne Tinte machst du mit Kreide weiter. Makellos heißt: keine Korrekturen und keine Tipps.',
+      },
+      board: 'Dusk-Spielfeld. Pfeiltasten bewegen den Cursor, Enter wechselt zwischen Sonne, Mond und leer, die Rücktaste leert ein Feld.',
+    },
   },
 } satisfies typeof en

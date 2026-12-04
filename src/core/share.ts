@@ -12,7 +12,16 @@ import { useRun } from './run'
 import type { Difficulty, Mode } from './types'
 
 /** The closest emoji to each game's colours. */
-const tiles: Record<GameId, string> = { trail: '🟢', plots: '🟪', weave: '🟧', fuse: '🟦', glide: '🟥', perch: '🟩', pack: '🟨' }
+const tiles: Record<GameId, string> = {
+  trail: '🟢',
+  plots: '🟪',
+  weave: '🟧',
+  fuse: '🟦',
+  glide: '🟥',
+  perch: '🟩',
+  pack: '🟨',
+  dusk: '🟣',
+}
 
 const drawTrack = (game: GameId, track: string) => [...track].map((mark) => ({ '.': tiles[game], d: '💧', h: '💡' })[mark]).join('')
 

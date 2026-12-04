@@ -1,6 +1,6 @@
 # Gridlet
 
-Seven small logic puzzles. A fresh set every morning, endless practice in between.
+Eight small logic puzzles. A fresh set every morning, endless practice in between.
 
 **Play: [gridlet.coderscantina.com](https://gridlet.coderscantina.com)**
 
@@ -19,6 +19,7 @@ Built for the phone first. Install it (the Install button on Android, Share → 
 | **Glide** | Swipe, and the puck slides until something stops it. Collect every star before you run out of moves. Holding a swipe shows where it would end. |
 | **Perch** | One bird per row, column and coloured area, and none may touch. Exactly one solution, and you never have to guess. |
 | **Pack** | Drag the pieces from the tray until they fill the board. They don't turn, and they fit in exactly one way. |
+| **Dusk** | Suns and moons, three of each in every row and column, and never three in a row. An = joins two of a kind, a × keeps them apart. Exactly one solution, and you never have to guess. |
 
 Stuck? Hints show the next correct step. In Fuse and Glide a hint first steps back over moves that led nowhere.
 
@@ -36,7 +37,7 @@ Stuck? Hints show the next correct step. In Fuse and Glide a hint first steps ba
 - **Sharing** gives a text with a link to the same puzzle and a picture, both without spoilers. The preview for links is `public/og.png`.
 - **Offline results** wait on the device and are sent later. A daily's leaderboard stays open for two days after the day has ended everywhere. Later results still count for your streak.
 - **What is stored**: the server keeps the nickname, the public half of the passkey, the daily results, best times, your choice of games and your friends. Sign in on another device and your streaks are there, since they are worked out from the results. Deleting the account deletes all of it. Unfinished boards stay on the device.
-- **Generators** are deterministic and checked by tests: Trail and Plots by a solver that proves a unique solution, Fuse by building each board backwards from a single tile so a solution always exists. Glide finds the shortest solution and adds a few spare moves, Perch solves every board by deduction alone, and Pack tries all ways to fit the pieces.
+- **Generators** are deterministic and checked by tests: Trail and Plots by a solver that proves a unique solution, Fuse by building each board backwards from a single tile so a solution always exists. Glide finds the shortest solution and adds a few spare moves, Perch solves every board by deduction alone, Pack tries all ways to fit the pieces, and Dusk takes givens away for as long as single lines still give the next cell away.
 - **Difficulty** is measured. `rating.ts` in each game estimates how much reasoning a board takes, for example how many steps of deduction, or how far a wrong turn leads before it shows. `src/core/quality.ts` builds several boards per puzzle and takes the first one that suits the difficulty. Dailies from before `RATED_FROM` keep the boards they had.
 
 ## Development

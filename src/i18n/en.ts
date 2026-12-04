@@ -31,7 +31,8 @@ export default {
     deleteWarning: 'This deletes your nickname, passkeys and every leaderboard result for good. Streaks on this device stay.',
     deleteConfirm: 'Delete everything',
     keep: 'Keep my account',
-    privacy: 'No email, no password. We store your nickname, the public half of your passkey, your daily results, best times, choice of games and friends, so your progress follows you to other devices. You can delete all of it here at any time.',
+    privacy:
+      'No email, no password. We store your nickname, the public half of your passkey, your daily results, best times, choice of games and friends, so your progress follows you to other devices. You can delete all of it here at any time.',
     error: {
       offline: "Can't reach Gridlet right now. Check your connection and try again.",
       cancelled: 'That was cancelled or took too long. Try again whenever you like.',
@@ -131,7 +132,7 @@ export default {
     before: 'Day before',
     after: 'Day after',
     back: 'Back to the day',
-    late: "Solving a past daily fills its day and counts for mastery and emblems. Streaks and the leaderboard only count what was solved on the day itself.",
+    late: 'Solving a past daily fills its day and counts for mastery and emblems. Streaks and the leaderboard only count what was solved on the day itself.',
   },
   progress: {
     title: 'Your progress',
@@ -308,6 +309,17 @@ export default {
         d: 'Covering ground you had already covered uses up ink, and a hint takes even more. Without ink you finish in chalk. Flawless means no corrections and no hints.',
       },
       board: 'Pack board. Drag pieces from the tray below onto the board.',
+    },
+    dusk: {
+      name: 'Dusk',
+      tagline: 'Half sun, half moon.',
+      rules: {
+        a: 'Tap a cell for a sun, tap again for a moon, and once more to clear it.',
+        b: 'Every row and every column gets three suns and three moons, and never more than two of a kind side by side.',
+        c: 'Cells with an = between them are alike, cells with a × are different. Every board can be solved without guessing.',
+        d: 'Changing a cell after you have moved on uses up ink, and a hint takes even more. Without ink you finish in chalk. Flawless means no corrections and no hints.',
+      },
+      board: 'Dusk board. Arrow keys move the cursor, Enter switches between sun, moon and empty, Backspace clears a cell.',
     },
   },
 }

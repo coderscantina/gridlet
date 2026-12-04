@@ -1,3 +1,4 @@
+import { dusk } from '@/games/dusk'
 import { fuse } from '@/games/fuse'
 import { glide } from '@/games/glide'
 import { pack } from '@/games/pack'
@@ -7,7 +8,7 @@ import { trail } from '@/games/trail'
 import { weave } from '@/games/weave'
 
 /** Add a game here, give it an i18n entry under `games.<id>` and a check in `verify.ts`. */
-export const games = [trail, plots, weave, fuse, glide, perch, pack] as const
+export const games = [trail, plots, weave, fuse, glide, perch, pack, dusk] as const
 
 export type Game = (typeof games)[number]
 export type GameId = Game['id']
