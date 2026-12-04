@@ -1,4 +1,5 @@
-const colors = ['#ff7d90', '#ffa958', '#ffdf5d', '#79dd8a', '#5fc4ff', '#c59aff']
+/** None of them is red, that stands for a broken rule. */
+const colors = ['#ff78d8', '#ffa958', '#ffdf5d', '#79dd8a', '#5fc4ff', '#ab98ff']
 export const colorOf = (digit: number) => colors[digit - 1]!
 
 /** A bigger number takes more air. */
