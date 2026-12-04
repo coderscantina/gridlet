@@ -160,6 +160,27 @@ export const feedback = {
     const freq = 190 * 1.045 ** i
     play([{ freq, to: freq * 2.4, duration: 0.09, gain: 0.13, voice: 'mallet' }])
   },
+  /** A balloon gets this many breaths of air, each higher than the last. Played under the note that goes with it. */
+  inflate(breaths: number) {
+    play(
+      Array.from({ length: breaths }, (_, k) => ({
+        freq: 900 + k * 420,
+        to: 2200 + k * 420,
+        at: k * 0.055,
+        duration: 0.075,
+        gain: 0.05,
+        voice: 'noise' as const,
+      })),
+    )
+  },
+  /** Air rushes out of a balloon. */
+  deflate() {
+    play([
+      { freq: 3600, to: 500, duration: 0.42, gain: 0.07, voice: 'noise' },
+      { freq: 210, to: 95, duration: 0.34, gain: 0.03, voice: 'square' },
+    ])
+    haptic(buzz.back)
+  },
   /** A wooden piece falls on something. */
   clack(force: number) {
     play([{ freq: 520 + Math.random() * 500, to: 240, duration: 0.05, gain: 0.02 + force * 0.07, voice: 'mallet' }])

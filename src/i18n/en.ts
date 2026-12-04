@@ -321,5 +321,17 @@ export default {
       },
       board: 'Dusk board. Arrow keys move the cursor, Enter switches between sun, moon and empty, Backspace clears a cell.',
     },
+    float: {
+      name: 'Float',
+      tagline: 'Six numbers, full of air.',
+      rules: {
+        a: 'Tap a cell, then a number below to blow up its balloon. The same number again lets the air out.',
+        b: 'Every row, every column and every box of six gets each number from 1 to 6 once. A red line shows where one is there twice.',
+        c: 'With the pencil you note what could go into a cell. Notes are free, and go away by themselves once their number is taken. Every board can be solved without guessing.',
+        d: 'Changing a balloon after you have moved on uses up ink, and a hint takes even more. Without ink you finish in chalk. Flawless means no corrections and no hints.',
+      },
+      board: 'Float board. Arrow keys move the cursor, 1 to 6 fill a cell, Backspace clears it, Space switches notes on and off.',
+      notes: 'Notes',
+    },
   },
 }

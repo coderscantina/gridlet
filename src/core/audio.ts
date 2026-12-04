@@ -79,6 +79,12 @@ const instruments: Record<GameId, Instrument> = {
   pack: { partials: [sine(1, 1.15, 0.6), sine(3, 0.3, 0.2), sine(6, 0.12, 0.08)], attack: 0.001, cutoff: 6500 },
   /** A thumb piano: a round tone with a short metallic tick. */
   dusk: { partials: [sine(1, 1.1, 1.2), sine(2, 0.1, 0.6), sine(6.27, 0.09, 0.1)], attack: 0.003, cutoff: 4400 },
+  /** A melodica: a reed that sounds when air is blown over it. */
+  float: {
+    partials: [{ ratio: 1, level: 0.42, length: 1, type: 'square' }, sine(1, 0.5, 1.1), sine(2, 0.2, 0.8)],
+    attack: 0.018,
+    cutoff: 2300,
+  },
 }
 
 const SQUARE: Instrument = { partials: [{ ratio: 1, level: 1, length: 1, type: 'square' }], attack: 0.004, cutoff: 900 }

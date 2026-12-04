@@ -322,5 +322,17 @@ export default {
       },
       board: 'Dusk-Spielfeld. Pfeiltasten bewegen den Cursor, Enter wechselt zwischen Sonne, Mond und leer, die Rücktaste leert ein Feld.',
     },
+    float: {
+      name: 'Float',
+      tagline: 'Sechs Zahlen voller Luft.',
+      rules: {
+        a: 'Tippe auf ein Feld und dann unten auf eine Zahl, um ihren Ballon aufzublasen. Dieselbe Zahl noch mal lässt die Luft raus.',
+        b: 'In jede Zeile, jede Spalte und jeden Sechserblock gehört jede Zahl von 1 bis 6 genau einmal. Eine rote Linie zeigt, wo eine doppelt ist.',
+        c: 'Mit dem Stift notierst du, was in ein Feld passen könnte. Notizen sind gratis und verschwinden von selbst, sobald ihre Zahl vergeben ist. Jedes Rätsel ist ohne Raten lösbar.',
+        d: 'Einen Ballon zu ändern, nachdem du woanders weitergemacht hast, kostet Tinte, ein Tipp noch mehr. Ohne Tinte machst du mit Kreide weiter. Makellos heißt: keine Korrekturen und keine Tipps.',
+      },
+      board: 'Float-Spielfeld. Pfeiltasten bewegen den Cursor, 1 bis 6 füllen ein Feld, die Rücktaste leert es, die Leertaste schaltet Notizen ein und aus.',
+      notes: 'Notizen',
+    },
   },
 } satisfies typeof en

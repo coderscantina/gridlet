@@ -89,6 +89,14 @@ const duskSkies = [
     ],
   },
 ].map(({ sun, cells }) => ({ sun, cells, path: outline(cells as [number, number][], 0.05, 0.2) }))
+/** Balloons between printed numbers. No number twice in a row or column. */
+const floatDigits = [
+  [3, 0, 0, 1, 5],
+  [0, 5, 0, 0, 2],
+  [1, 2, 0, 5, 0],
+  [0, 0, 1, 3, 0],
+  [5, 0, 4, 0, 0],
+].flatMap((row, y) => row.map((digit, x) => ({ x, y, digit, balloon: [3, 5].includes(digit) })))
 const packPieces = areasOf('aaabbcadbbcdddbcceeecceee', 0.05)
 </script>
 
@@ -250,6 +258,28 @@ const packPieces = areasOf('aaabbcadbbcdddbcceeecceee', 0.05)
           <path v-else d="M.02-.29A.28.28 0 1 0 .29 .06A.22.22 0 0 1 .02-.29Z" fill="var(--a)" />
         </g>
       </template>
+    </template>
+
+    <template v-else-if="game === 'float'">
+      <g v-for="{ x, y, digit, balloon } in floatDigits" :key="`${x}${y}`" :transform="`translate(${x + 0.5} ${y + 0.5})`">
+        <rect x="-0.44" y="-0.44" width="0.88" height="0.88" rx="0.16" fill="var(--color-raised)" />
+        <g v-if="balloon" :fill="digit === 5 ? 'var(--a)' : 'var(--b)'">
+          <path d="M0 .38 .09 .52H-.09Z" />
+          <path d="M0 .42C-.2 .4-.46 .18-.46-.06-.46-.3-.26-.48 0-.48S.46-.3 .46-.06C.46 .18 .2 .4 0 .42Z" />
+          <ellipse cx="-0.22" cy="-0.28" rx="0.1" ry="0.055" transform="rotate(-42 -0.22 -0.28)" fill="#fff" fill-opacity="0.8" />
+        </g>
+        <text
+          v-if="digit"
+          y="0.14"
+          text-anchor="middle"
+          font-size="0.44"
+          font-weight="800"
+          :fill="balloon ? 'var(--color-ink)' : 'var(--color-muted)'"
+          class="font-display"
+        >
+          {{ digit }}
+        </text>
+      </g>
     </template>
 
     <template v-else>

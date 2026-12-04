@@ -21,6 +21,7 @@ const tiles: Record<GameId, string> = {
   perch: '🟩',
   pack: '🟨',
   dusk: '🟣',
+  float: '🎈',
 }
 
 const drawTrack = (game: GameId, track: string) => [...track].map((mark) => ({ '.': tiles[game], d: '💧', h: '💡' })[mark]).join('')
